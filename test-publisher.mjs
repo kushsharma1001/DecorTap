@@ -1,6 +1,8 @@
 // The publisher runs in an isolated temporary home with a simulated Wrangler.
 // No subprocess can invoke Cloudflare or use the actual publishing profile.
 import assert from 'node:assert/strict';
+import {originalName,originalURL,previousName,previousURL,targetName,targetURL,allowedWorkerURL} from './server/site-address.mjs';
+import {siteState} from './tools/release.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
@@ -17,8 +19,15 @@ async function simulation(){
  for(const stream of [process.stdin,process.stdout])Object.defineProperty(stream,'isTTY',{value:true});
  Object.defineProperty(process,'platform',{value:'win32'});
  const choice=process.env.TEST_OPTION;
+ const {originalName,previousName,targetName,targetURL}=await import('./server/site-address.mjs');
+ const domain=process.env.TEST_ADDRESS==='yes'?'decortap':'test';
+ const route=name=>'https://'+name+'.'+domain+'.workers.dev';
+ const liveName=()=>fs.existsSync('renamed')?targetName:fs.existsSync('singular')?previousName:read('remote').name;
+ if(choice==='4')globalThis.setTimeout=fn=>{queueMicrotask(fn)};
+
  rl.createInterface=()=>({question:q=>{
-  if(q.includes('Choose 1, 2 or 3'))return choice;
+  if(q.includes('Choose 1, 2'))return choice;
+  if(q.includes('Type MOVE'))return mode==='cancel-move'?'':'MOVE';
   if(q.includes('CREATE NEW SITE'))return mode==='cancel'?'':'CREATE NEW SITE';
   if(q.includes('Select the number'))return mode==='cancel-site'?'':mode==='multiple'?'2':'1';
   if(q.includes('SIGNED IN'))return mode==='cancel-signin'?'':'SIGNED IN';
@@ -47,7 +56,7 @@ async function simulation(){
   }
   if(command==='versions'||command==='deployments'){
    const row=read('remote');
-   assert.equal(option('--name'),row.name);assert.ok(args.includes('--json'));
+   assert.equal(option('--name'),liveName());assert.ok(args.includes('--json'));
    if(command==='deployments'){
     assert.equal(sub,'status');
     return result({versions:[{version_id:active,percentage:mode==='split'?50:100}]});
@@ -56,7 +65,8 @@ async function simulation(){
    assert.equal(sub,'view');assert.equal(args[3],active);
    const bindings=[
     {name:'DB',type:'d1',id:mode==='bad-binding'?other:row.uuid},
-    {name:'SITE_WORKER',type:'plain_text',text:row.name},
+    {name:'SITE_WORKER',type:'plain_text',text:version.SITE_WORKER},
+    ...(version.MOVE_TO?[{name:'MOVE_TO',type:'plain_text',text:mode==='bad-target'?'https://example.test':version.MOVE_TO}]:[]),
     {name:'RELEASE_ID',type:'plain_text',text:mode==='wrong-release'?'a'.repeat(24):version.RELEASE_ID}
    ];
    if(mode!=='lost-secret')bindings.push({name:'AUTH_PEPPER',type:mode==='bad-secret'?'plain_text':'secret_text'});
@@ -77,7 +87,7 @@ async function simulation(){
   const cfg=read(option('--config')),target=read('remote');
   assert.deepEqual(cfg.secrets,{required:['AUTH_PEPPER']});
   assert.ok(!JSON.stringify(cfg).includes(testAuth));
-  assert.equal(cfg.name,target.name);assert.equal(cfg.account_id,account);
+  assert.equal(cfg.name,liveName());assert.equal(cfg.account_id,account);
   assert.deepEqual(cfg.d1_databases,[{binding:'DB',database_id:target.uuid,database_name:target.name}]);
   if(command==='d1'&&sub==='execute'){
    assert.ok(args.includes('--remote'));
@@ -101,13 +111,45 @@ async function simulation(){
    fs.writeFileSync('worker-secret',state.pepper);
   }else assert.equal(fs.existsSync('.decor-tap-web-publish/deploy-secrets.json'),false);
   if(mode==='deploy-error')return {status:1};
+  if(choice==='4'){
+   assert.equal(cfg.name,liveName());assert.equal(cfg.vars.MOVE_TO,targetURL);
+   assert.equal(cfg.vars.MOVE_TO,'https://weddings.decortap.workers.dev');
+   assert.ok(cfg.name===originalName||cfg.name===previousName);
+  }else assert.equal(cfg.vars.MOVE_TO,undefined);
+  assert.equal(cfg.vars.SITE_WORKER,cfg.name);
   version=cfg.vars;fs.writeFileSync('version',JSON.stringify(version));
-  return {status:0,stdout:'https://'+cfg.name+'.test.workers.dev\n'};
+  return {status:0,stdout:route(cfg.name)+'\n'};
  };
  cp.spawn=cmd=>{assert.equal(cmd,'explorer.exe');return {on(){return this},unref(){}}};
  syncBuiltinESMExports();
  const {default:worker}=await import('./server/api.mjs');
  globalThis.fetch=async(url,opts)=>{
+  const settings={logpush:false,observability:{enabled:true,head_sampling_rate:0.5},tags:['preserved'],tail_consumers:[{name:'consumer'}],subdomain:{enabled:true,previews_enabled:false}};
+  if(opts.method==='GET'&&url==='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/workers/'+'a'.repeat(32)){
+   assert.equal(opts.headers.Authorization,'Bearer '+testAuth);
+   assert.equal(opts.redirect,'error');
+   const meta={...settings,id:'a'.repeat(32),name:liveName(),created_on:'2026-01-01',references:{}};
+   meta.subdomain.url=route(liveName());
+   if(mode==='wrong-id-at-write')meta.id='d'.repeat(32);
+   if(mode==='incomplete-at-write')delete meta.tags;
+   return Response.json({success:true,result:meta});
+  }
+  if(opts.method==='PATCH'){
+   trace('patch');
+   assert.equal(choice,'4');
+   assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/workers/'+'a'.repeat(32));
+   assert.equal(opts.headers.Authorization,'Bearer '+testAuth);
+   assert.equal(opts.redirect,'error');
+   assert.deepEqual(JSON.parse(opts.body),{name:targetName,...settings});
+   assert.equal(read('.decor-tap-web-publish/deployment.json').workerId,'a'.repeat(32));
+   assert.equal(liveName(),version.SITE_WORKER);assert.equal(version.MOVE_TO,targetURL);
+   assert.equal(read('.decor-tap-web-publish/deployment.json').url,route(liveName()));
+   if(mode==='denied')return Response.json({success:false,errors:[{code:10000}]},{status:403});
+   fs.writeFileSync('renamed','true',{flag:'wx'});
+   if(mode==='lost-patch')throw Error('Connection lost');
+   if(mode==='crash')process.exit(1);
+   return Response.json({success:true,result:{id:'a'.repeat(32),name:targetName}});
+  }
   assert.equal(opts.method||'GET','GET');
   const parsed=new URL(url),path=parsed.pathname;
   if(parsed.hostname==='api.cloudflare.com'){
@@ -118,17 +160,21 @@ async function simulation(){
    const page=Number(parsed.searchParams.get('page'));
    if(mode==='api-error')return new Response('',{status:403});
    const workers=[];
-   const add=(name,id)=>workers.push({id,name,subdomain:{enabled:mode!=='disabled',url:'https://'+name+'.test.workers.dev'}});
+   const add=(name,id)=>workers.push({id,name,subdomain:{enabled:mode!=='disabled',url:route(name)}});
    if(mode==='multiple'&&page===1)add('decor-tap-abcdef6789','b'.repeat(32));
    else if(version&&mode!=='absent-worker'){
-    add(version.SITE_WORKER,mode==='replaced'||mode==='mid-change'&&inventoryReads>1?'9'.repeat(32):'a'.repeat(32));
-    if(mode==='duplicate-worker')add(version.SITE_WORKER,'b'.repeat(32));
+    add(liveName(),mode==='replaced'||mode==='mid-change'&&inventoryReads>1?'9'.repeat(32):'a'.repeat(32));
+    if(mode==='duplicate-worker')add(liveName(),'b'.repeat(32));
+    if(mode==='occupied'||mode==='taken-during-confirmation'&&inventoryReads>1||mode==='disabled-conflict'){
+     add(targetName,'5'.repeat(32));
+     if(mode==='disabled-conflict')workers.at(-1).subdomain.enabled=false;
+    }
    }
    const pages=mode==='multiple'?2:1;
    const total=mode==='incomplete'?4:pages>1?2:workers.length;
    return Response.json({success:true,result:workers,result_info:{page,total_count:total,total_pages:pages}});
   }
-  assert.equal(parsed.origin,'https://'+version.SITE_WORKER+'.test.workers.dev');
+  assert.equal(parsed.origin,route(liveName()));
   assert.equal(opts.headers,undefined);
   if(mode==='unhealthy')return new Response('',{status:503});
   if(!path.startsWith('/api/'))return new Response(fs.readFileSync(path==='/network.js'?'dist/network.js':'dist/index.html'));
@@ -148,10 +194,11 @@ try{
  mkdirSync(cli,{recursive:true});writeFileSync(join(cli,'wrangler.js'),'');writeFileSync(join(cli,'..','package.json'),JSON.stringify({version:'4.175.0'}));
  const local=name=>join(dir,name),state=join(profile,'deployment.json');
  for(const file of ['publish.mjs','drizzle','tools','server','dist/network.js','dist/index.html'])cpSync(file,local(file),{recursive:true});
+ let moveTest=false;
  function run(mode,calls,pass=false,choice='1'){
   writeFileSync(local('trace'),'');
   const p=spawnSync(process.execPath,['--input-type=module','-e','await ('+simulation.toString()+')()'],{
-   cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,HOME:dir,USERPROFILE:dir,TEST_MODE:mode,TEST_OPTION:choice,NODE_OPTIONS:''}});
+   cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,HOME:dir,USERPROFILE:dir,TEST_MODE:mode,TEST_OPTION:choice,TEST_ADDRESS:moveTest?'yes':'no',NODE_OPTIONS:''}});
   const log=p.stdout+p.stderr;
   assert.ok(!log.includes('do-not-log-this-placeholder'));
   for(const label of ['Update Existing Website','Recover Existing Website','Create New Website'])assert.ok(log.includes(label),log);
@@ -241,6 +288,114 @@ try{
  assert.ok(backup);assert.equal(readFileSync(join(profile,backup),'utf8'),'{damaged');
  assert.deepEqual(readFileSync(state),restored);
  console.log('Recovery passed with multiple pages and websites, no secret in the recovered file, no deployment, no database writes and successful later updates.');
+ moveTest=true;
+ const write=(name,value)=>writeFileSync(local(name),JSON.stringify(value));
+ const read=name=>JSON.parse(readFileSync(local(name),'utf8'));
+ const source={...saved,worker:originalName,url:originalURL};
+ const setSource=profile=>{
+  rmSync(local('renamed'),{force:true});
+  write('remote',{name:originalName,uuid:saved.db});
+  write('version',{SITE_WORKER:originalName,RELEASE_ID:'3'.repeat(24)});
+  writeFileSync(state,JSON.stringify(profile));
+ };
+ const workerId='a'.repeat(32),pinned={...source,workerId};
+ const twice=preflight+' '+probe,ready=twice+' deploy '+probe+' auth patch',finish=ready+' '+probe;
+ const during={SITE_WORKER:originalName,MOVE_TO:targetURL};
+ for(const url of [originalURL,targetURL])assert.ok(allowedWorkerURL(new URL(url),during));
+ for(const url of [previousURL,'https://weddings.other.workers.dev',targetURL+'.example.test',targetURL+':8443',originalURL.replace('https','http')])
+  assert.equal(allowedWorkerURL(new URL(url),during),false);
+ assert.equal(allowedWorkerURL(new URL(originalURL),{SITE_WORKER:targetName}),false);
+ run('wrong-site','',false,'4');
+ setSource(source);
+ for(const mode of ['occupied','disabled-conflict'])run(mode,'whoami auth',false,'4');
+ run('cancel-move',preflight,false,'4');
+ run('taken-during-confirmation',preflight+' auth',false,'4');
+ run('mid-change',preflight+' auth',false,'4');
+ run('mismatch',preflight,false,'4');run('bad-binding',preflight,false,'4');
+ run('lost-secret','whoami auth deployments versions versions',false,'4');
+ run('deploy-error',twice+' deploy',false,'4');
+ assert.deepEqual(JSON.parse(readFileSync(state)),source);
+ run('denied',ready,false,'4');
+ assert.deepEqual(JSON.parse(readFileSync(state)),pinned);
+ assert.ok(!existsSync(local('renamed')));
+ const retry=twice+' '+probe+' auth patch';
+ for(const m of ['wrong-id-at-write','incomplete-at-write'])run(m,twice+' '+probe+' auth',false,'4');
+ run('crash',retry,false,'4');
+ assert.ok(existsSync(local('renamed')));
+ assert.deepEqual(JSON.parse(readFileSync(state)),pinned);
+ run('replaced','whoami auth',false,'4');
+ run('bad-target','whoami auth deployments versions versions',false,'4');
+ run('resume',twice,true,'4');
+ const moved=JSON.parse(readFileSync(state));
+ assert.deepEqual(moved,{...pinned,worker:targetName,url:targetURL,databaseName:originalName});
+ assert.throws(()=>siteState({...moved,databaseName:targetName}));
+ assert.throws(()=>siteState({...moved,workerId:undefined}));
+ assert.throws(()=>siteState({...moved,url:'https://weddings.other.workers.dev'}));
+ run('no-second-move','',false,'4');
+ run('update',update,true);
+ assert.equal(read('version').MOVE_TO,undefined);
+ run('update',update,true);
+ assert.deepEqual(JSON.parse(readFileSync(state)),moved);
+ assert.ok(readFileSync(local('Website-links.txt'),'utf8').includes(targetURL+'/planner'));
+ assert.ok(readFileSync(local('Website-links.txt'),'utf8').includes('D1 database        '+originalName));
+ rmSync(state);
+ run('new-machine',recovery,true,'2');
+ const safe={...moved,mode:'existing-only'};delete safe.pepper;
+ assert.deepEqual(JSON.parse(readFileSync(state)),safe);
+ run('update',update,true);
+ for(const scenario of ['success','lost-patch']){
+  setSource({...source,pepper:undefined,mode:'existing-only',workerId});
+  const log=run(scenario,finish,true,'4');
+  assert.ok(log.includes('Address change complete')&&log.includes(targetURL)&&!log.includes(saved.pepper));
+  assert.deepEqual(JSON.parse(readFileSync(state)),safe);
+  rmSync(state);run('recover-just-moved',recovery,true,'2');
+  assert.deepEqual(JSON.parse(readFileSync(state)),safe);
+  run('update',update,true);
+ }
+ assert.equal(readFileSync(local('worker-secret'),'utf8'),saved.pepper);
+ assert.deepEqual(readFileSync(local('data.sqlite')),before);
+ const fromSingular={...pinned,worker:previousName,url:previousURL,databaseName:originalName};
+ const singularMove={SITE_WORKER:previousName,MOVE_TO:targetURL};
+ for(const url of [previousURL,targetURL])assert.equal(allowedWorkerURL(new URL(url),singularMove),true);
+ for(const url of [originalURL,'https://wedding.other.workers.dev','https://weddings.other.workers.dev'])
+  assert.equal(allowedWorkerURL(new URL(url),singularMove),false);
+ assert.equal(allowedWorkerURL(new URL(previousURL),{SITE_WORKER:targetName}),false);
+ assert.equal(allowedWorkerURL(new URL(targetURL),{SITE_WORKER:previousName}),false);
+ assert.equal(allowedWorkerURL(new URL(previousURL),{SITE_WORKER:previousName,MOVE_TO:previousURL}),false);
+ setSource(pinned);
+ write('version',{SITE_WORKER:originalName,MOVE_TO:previousURL,RELEASE_ID:'3'.repeat(24)});
+ run('v9-stage-at-original',finish,true,'4');
+ assert.deepEqual(JSON.parse(readFileSync(state)),moved);
+ for(const scenario of ['v9-just-moved','v9-updated','v9-interrupted','v9-recovered']){
+  setSource(scenario==='v9-interrupted'?pinned:fromSingular);
+  write('singular',true);
+  const vars=scenario==='v9-updated'?{SITE_WORKER:previousName}:{SITE_WORKER:originalName,MOVE_TO:previousURL};
+  write('version',{...vars,RELEASE_ID:'4'.repeat(24)});
+  if(scenario==='v9-recovered'){
+   rmSync(state);run('recover-singular',recovery,true,'2');
+   assert.deepEqual(JSON.parse(readFileSync(state)),{...safe,worker:previousName,url:previousURL});
+   run('update-singular',update,true);
+  }
+  run('occupied','whoami auth',false,'4');
+  const log=run(scenario,finish,true,'4');
+  assert.ok(log.includes('From    '+previousURL)&&log.includes('To      https://weddings.decortap.workers.dev'));
+  assert.deepEqual(JSON.parse(readFileSync(state)),scenario==='v9-recovered'?safe:moved);
+  assert.equal(read('version').SITE_WORKER,previousName);
+  if(scenario==='v9-just-moved'){
+   rmSync(state);run('recover-after-singular',recovery,true,'2');
+   assert.deepEqual(JSON.parse(readFileSync(state)),safe);
+  }
+  run('update',update,true);
+  assert.equal(read('version').SITE_WORKER,'weddings');
+  assert.equal(read('version').MOVE_TO,undefined);
+  assert.deepEqual(readFileSync(local('data.sqlite')),before);
+  assert.equal(readFileSync(local('worker-secret'),'utf8'),saved.pepper);
+  rmSync(local('singular'));
+ }
+ console.log('Both the original and singular addresses passed, including stages from the previous publisher, interrupted moves and recovery.');
+ console.log('Address change passed. Verified conflicts, refusal, cancellation, lost replies, interrupted rename, stale IDs, both profile types, recovery, updates and an unchanged database.');
+ moveTest=false;
+ rmSync(local('renamed'));
  rmSync(local('drizzle/9999_test_only.sql'));
  for(const mode of ['failed-import','lost-reply','deploy-error']){
   for(const file of ['remote','data.sqlite','Website-links.txt','.decor-tap-web-publish/deployment.json','version'])rmSync(local(file),{force:true});

@@ -1,13 +1,15 @@
 // Run from the extracted release on the owner's computer. No tokens are supplied in chat.
 import {spawn,spawnSync} from 'node:child_process';
 import {listSites,inspectSite,verifyExisting} from './tools/existing-site.mjs';
+import {canMove,changeAddress} from './tools/change-address.mjs';
+import {matchesAddress,targetURL} from './server/site-address.mjs';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync,chmodSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline/promises';
 import {randomBytes} from 'node:crypto';
-import {databaseID,databaseList,parseJSON,newRelease,siteState,settings,schema,targets,getURL,verify,strip} from './tools/release.mjs';
+import {databaseID,databaseList,d1Name,parseJSON,newRelease,siteState,settings,schema,targets,getURL,verify,strip} from './tools/release.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 process.chdir(root);
 process.umask(0o077);
@@ -126,7 +128,7 @@ function saveRecovered(state,profile){
 }
 async function recover(account,profile){
  console.log('\nLooking for existing Decor Tap sites. Recovery does not publish or run setup SQL.');
- const sites=(await listSites(account,run)).filter(s=>s.url);
+ const sites=(await listSites(account,run)).filter(s=>s.url&&matchesAddress(s));
  if(!sites.length)throw Error('No enabled Decor Tap websites were found. Check the original Cloudflare account and workers.dev address. No site was created.');
  sites.forEach((s,i)=>console.log('  '+(i+1)+'. '+s.url));
  const answer=await prompt('Select the number of your original website, or press Enter to cancel.');
@@ -136,7 +138,7 @@ async function recover(account,profile){
  const {state}=checked;
  if(profile.saved&&(state.worker!==profile.saved.worker||state.account!==profile.saved.account||
     profile.saved.db&&state.db!==profile.saved.db))throw Error('The website differs from your unfinished setup. Original settings kept.');
- console.log('\nVerified the live Worker and its D1 database '+state.worker+' (ID ending '+state.db.slice(-8)+').');
+ console.log('\nVerified the live Worker and its D1 database '+d1Name(state)+' (ID ending '+state.db.slice(-8)+').');
  console.log('Check that you recognise this address and your existing account works.');
  console.log('1. Open a NEW private browser window (Ctrl+Shift+N on Windows).');
  console.log('2. Go to '+state.url+'/planner');
@@ -155,11 +157,16 @@ async function recover(account,profile){
 }
 const listDatabases=()=>run(['d1','list','--json'],{quiet:true}).raw;
 function checkBinding(state){
- const id=databaseID(listDatabases(),state.worker);
+ const id=databaseID(listDatabases(),d1Name(state));
  if(!id||id!==state.db)throw Error('The original D1 database name and ID could not be verified. Publishing stopped. Check your Cloudflare account and deployment.json.');
 }
-function writeConfig(state,release){
- temporaryFile(config,JSON.stringify(settings(state,release),null,2));
+function writeConfig(state,release,move=false){
+ const data=settings(state,release);
+ if(move){
+  if(!canMove(state))throw Error('Invalid site for address change.');
+  data.vars.MOVE_TO=targetURL;
+ }
+ temporaryFile(config,JSON.stringify(data,null,2));
 }
 async function confirmNew(){
  console.log('This creates a new public website and an empty D1 database on your chosen Cloudflare account.');
@@ -192,7 +199,7 @@ async function firstPublish(saved,account,release){
  let state=saved;
  if(state&&!state.setup)throw Error('Setup cannot run on a completed website.');
  const prior=await listSites(account,run);
- if(prior.some(s=>!state||s.worker===state.worker))throw Error('This account already has a Decor Tap Worker. '+restore);
+ if(prior.some(s=>matchesAddress(s)&&(!state||s.worker===state.worker)))throw Error('This account already has a Decor Tap Worker. '+restore);
  if(!state){
   const rows=databaseList(listDatabases());
   if(rows.some(d=>/^decor-tap-[a-f0-9]{10}$/i.test(d.name)))throw Error('This Cloudflare account already has a Decor Tap database. '+restore);
@@ -238,15 +245,18 @@ async function publish(){
  console.log('  1. Update Existing Website    Publish app changes using saved settings.');
  console.log('  2. Recover Existing Website   Reconnect this PC. No deployment.');
  console.log('  3. Create New Website         First publication or resume initial setup.');
- const choice=await prompt('\nChoose 1, 2 or 3. Press Enter to exit.');
+ const offerMove=canMove(saved);
+ if(offerMove)console.log('  4. Change Website Address     Move to '+targetURL);
+ const choice=await prompt(offerMove?'\nChoose 1, 2, 3 or 4. Press Enter to exit.':'\nChoose 1, 2 or 3. Press Enter to exit.');
  if(!choice){console.log('Closed without changes.');return}
- if(!['1','2','3'].includes(choice))throw Error('Choose a listed option next time. Nothing changed.');
+ const moving=offerMove&&choice==='4';
+ if(!moving&&!['1','2','3'].includes(choice))throw Error('Choose a listed option next time. Nothing changed.');
  const updating=choice==='1',recovering=choice==='2';
  if(updating){
   if(!saved?.url||saved.setup)throw Error('A completed local setup is needed to update. '+restore);
   console.log('\nAPP UPDATE ONLY   '+saved.url);
   console.log('Using the original database. Database setup and migrations are disabled.');
- }else{
+ }else if(!moving){
   if(saved?.url)throw Error('This PC already has settings for '+saved.url+'. Choose 1 for an update. Existing settings kept.');
   if(!recovering){
    if(profile.invalid||(!saved&&(existsSync(statePath+'.partial')||existsSync(join(root,'Website-links.txt')))))
@@ -264,6 +274,30 @@ async function publish(){
  const release=randomBytes(12).toString('hex');
  let state;
  const args=['deploy','--config',config,'--no-x-provision'];
+ if(moving){
+  let expected=profile.raw;
+  const checkLocal=()=>{
+   if(readFileSync(statePath,'utf8')!==expected)throw Error('The local settings changed. Restart the publisher.');
+  };
+  const save=next=>{
+   checkLocal();
+   store(next);
+   expected=JSON.stringify(next,null,2);
+  };
+  const stage=original=>{
+   checkLocal();
+   writeConfig(original,release,true);
+   const result=run(args,{allowFailure:true,quiet:true});
+   const url=getURL(result.raw+' '+result.errors,original.worker);
+   if(!result.ok||url&&url!==original.url)
+    throw Error('Could not verify the app update at the old address. No rename requested. Check Cloudflare and retry option 4.');
+   return release;
+  };
+  state=await changeAddress({saved,run,prompt,stage,save,checkLocal});
+  console.log('\nAddress change complete. Keep your existing admin account and use option 1 for future updates.');
+  console.log('Sign in again and re-enable planner notifications at the new address.');
+  return showLinks(state,true);
+ }
  if(updating){
   console.log('\n1 / 3   Checking the active Worker, sign-in secret binding and D1 ID (read-only)...');
   await verifyExisting(saved,run);
@@ -299,15 +333,19 @@ async function publish(){
   try{good=await verify(url,release)}catch{}
  }
  if(!good)throw Error('Could not verify '+url+' yet. Reopen Publish after Cloudflare finishes activating your address.');
+ showLinks({...state,url},updating);
+}
+function showLinks(state,updating){
+ const url=state.url;
  console.log('\nYour website is live.\n\nCustomer sign-up   '+url+'/register\nCustomer sign-in   '+url+'\nPlanner sign-in    '+url+'/planner');
  const links=['Decor Tap','','Customer sign-up   '+url+'/register','Customer sign-in   '+url,
-  'Planner sign-in    '+url+'/planner','','D1 database        '+state.worker,''].join(process.platform==='win32'?'\r\n':'\n');
+  'Planner sign-in    '+url+'/planner','','D1 database        '+d1Name(state),''].join(process.platform==='win32'?'\r\n':'\n');
  write(join(root,'Website-links.txt'),links);
  if(updating){
   console.log('\nApp update complete. No database changes were made by the publisher.');
  }else{
   const guide=process.platform==='win32'?'step 8 in WINDOWS-SETUP.html':'ADMIN.md';
-  console.log('\nD1 database   '+state.worker+'\nRegister as a customer, then follow '+guide+' to grant your account admin access in D1.');
+  console.log('\nD1 database   '+d1Name(state)+'\nRegister as a customer, then follow '+guide+' to grant your account admin access in D1.');
  }
  console.log('Website-links.txt contains the public links. Keep your private site settings in '+home+'.');
  if(updating)console.log('Check your existing sign-in in a new private browser window.');

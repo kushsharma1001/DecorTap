@@ -18,7 +18,7 @@ An update skips database creation, setup SQL, migrations, seed data and role cha
 
 ## 2. Recover Existing Website
 
-Choose **2** if this PC lacks usable publishing settings. When prompted, authorise Wrangler through the browser, choose the original account and select your website from the enabled Decor Tap addresses. Recovery supports the default `decor-tap-…` Workers and their enabled `workers.dev` URLs created by this publisher.
+Choose **2** if this PC lacks usable publishing settings. When prompted, authorise Wrangler through the browser, choose the original account and select your website from the enabled Decor Tap addresses. Recovery recognises enabled `decor-tap-…` addresses, `wedding.decortap.workers.dev` and `weddings.decortap.workers.dev`.
 
 Open the displayed URL in a **new private browser window**. Check the domain first. Use your existing password and confirm the planner dashboard or customer account is yours. The launcher cannot inspect browser sessions. Type `SIGNED IN` in the terminal only after a successful sign-in. An empty answer cancels. Passwords, browser cookies and Cloudflare tokens should never be pasted into the terminal or shared in chat.
 
@@ -39,6 +39,20 @@ Run the Publish launcher from a trusted computer using a personal Cloudflare Wor
 For a genuinely new installation, choose **3** and type `CREATE NEW SITE` when prompted. The launcher checks for an existing Decor Tap Worker or database in the selected account and stops if it finds one. Initial setup creates a uniquely named Worker with static assets from `dist`, a server entry at `server/api.mjs`, the D1 binding `DB`, and a scheduled check for expired sessions and notification retries. The publisher uses a hint for Asia Pacific when creating the database. This does not guarantee a storage location. The Worker is reachable at a workers.dev address only once deployment succeeds. Choose an appropriate domain and review service limits before relying on it for business-critical traffic.
 
 Only initial setup reads the ordered schema files in `drizzle`. It creates the tables, indexes and role-change triggers without installing an administrator. The health check verifies the release, schema, registration page and denial of anonymous requests to two private endpoints. It succeeds with zero accounts. After verification, the launcher writes the public URLs to `Website-links.txt` and displays the D1 database name. See **[ADMIN.md](ADMIN.md)** for the separate, manual role change.
+
+## 4. Change Website Address
+
+This option moves the existing website directly to `weddings.decortap.workers.dev`. It appears when this PC has valid settings for `decor-tap-b4eee47759.decortap.workers.dev` or `wedding.decortap.workers.dev`. If you lost those settings, use option 2 to recover the working site first. Use the same Windows profile and Cloudflare account. Leave the account subdomain `decortap.workers.dev` and the Worker name alone in the dashboard.
+
+1. Allow a quiet period for the switch. The old link will stop working and there is no automatic redirect. Ask customers to submit any plans they want the planner to receive. Save separate notes or screenshots of private drafts and favourites that must stay private. These are stored by the browser under the old address.
+2. Extract the new ZIP into a fresh folder. Open `Publish-Decor-Tap.cmd`, check the saved address and choose **4**. If a different Worker already uses `weddings`, the publisher stops. Leave that Worker intact.
+3. Review the displayed addresses and D1 details. Type `MOVE` and press Enter. Wait for **Address change complete**. You can press Enter at the confirmation prompt to cancel before any app deployment or rename.
+4. Open `weddings.decortap.workers.dev/planner` in a private window. Sign in again, verify your products, enquiries and quotes, and check an existing customer login. For browser push, choose **Alerts → Enable on this device** in your usual browser. Share the updated links from `Website-links.txt` and replace old bookmarks.
+5. Use **1** for future releases and **2** on a new PC, using this publisher or a compatible newer release. Keep the updated `deployment.json` private. There is no need to register again or grant admin again.
+
+The publisher verifies the original address, current version, login secret binding and database. It deploys a release that accepts the two exact addresses to the existing Worker. It records the verified Worker ID and asks [Cloudflare to change only that Worker's name](https://developers.cloudflare.com/api/workers/methods/edit/). The [workers.dev address](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) follows the name. The publisher rechecks the Worker ID, D1 name `decor-tap-b4eee47759`, D1 ID and release before saving the new URL. The next normal update accepts only the new address. No D1 setup, migrations, role edits or credential replacements run during this operation.
+
+If the connection drops, keep the settings and reopen the same publisher. If the saved address is still the old one, choose **4** again. It checks which name is live and can finish an interrupted change without repeating a completed rename. If the new address is already saved, verify login there and use **1** for future updates. If settings are missing, recover the active address with **2**. Never use **3** for this move. If the checks keep failing, inspect Workers & Pages and the error before trying again.
 
 ## Deployment settings
 

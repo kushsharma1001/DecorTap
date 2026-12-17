@@ -10,6 +10,8 @@ if not exist "dist\index.html" goto incomplete
 if not exist "server\api.mjs" goto incomplete
 if not exist "tools\release.mjs" goto incomplete
 if not exist "tools\existing-site.mjs" goto incomplete
+if not exist "tools\change-address.mjs" goto incomplete
+if not exist "server\site-address.mjs" goto incomplete
 node.exe -e "process.exit(Number(process.versions.node.split('.')[0])>=24?0:1)" >nul 2>&1
 if errorlevel 1 goto runtime
 call npm.cmd --version >nul 2>&1

@@ -1,6 +1,7 @@
 // Cloudflare discovery and identity checks. This module has no create, deploy,
 // SQL or filesystem operations. All calls to the account API are GET requests.
-import {parseJSON,databaseID,workerID,workerName,validID,siteState} from './release.mjs';
+import {parseJSON,databaseID,d1Name,workerID,workerName,validID,siteState} from './release.mjs';
+import {acceptsMove,isRenamed,matchesAddress} from '../server/site-address.mjs';
 
 const ensure=(v,msg)=>{if(!v)throw Error(msg)};
 function one(rows,test,label){
@@ -16,16 +17,20 @@ function metadata(run,args){
 
 // Use Wrangler's existing browser login. Never prompt for, print, persist or
 // forward Cloudflare credentials to any Worker (including the chosen site).
-export async function listSites(account,run,send=fetch){
+export function workerToken(account,run){
  ensure(typeof account==='string'&&/^[a-f0-9]{32}$/i.test(account),'Invalid Cloudflare account.');
  const auth=metadata(run,['auth','token','--json']);
  ensure(['oauth','api_token'].includes(auth?.type)&&typeof auth.token==='string'&&auth.token.length>0,
   'Use Wrangler browser sign-in for this Cloudflare account.');
+ return auth.token;
+}
+export async function listSites(account,run,send=fetch){
+ const token=workerToken(account,run);
  const api=async path=>{
   let r;
   try{
    r=await send('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/'+path,{
-    method:'GET',headers:{Authorization:'Bearer '+auth.token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+    method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
   }catch{throw Error('Could not contact Cloudflare to inspect Workers. Check your connection and retry.')}
   ensure(r.ok,'Cloudflare could not list Workers (HTTP '+r.status+'). Check the account and its Workers read access.');
   const data=await r.json().catch(()=>null);
@@ -54,7 +59,7 @@ export async function listSites(account,run,send=fetch){
      ensure(typeof domain==='string'&&/^[a-z0-9-]{1,63}$/.test(domain),'Unable to verify the workers.dev address.');
      address='https://'+row.name+'.'+domain+'.workers.dev';
     }
-    ensure(typeof address==='string'&&/^https:\/\/decor-tap-[0-9a-f]{10}\.[a-z0-9-]{1,63}\.workers\.dev\/?$/.test(address)
+    ensure(typeof address==='string'&&/^https:\/\/(?:decor-tap-[0-9a-f]{10}|weddings?)\.[a-z0-9-]{1,63}\.workers\.dev\/?$/.test(address)
      &&address.startsWith('https://'+row.name+'.'),'Unexpected Worker address. Publishing stopped.');
     url=new URL(address).origin;
    }
@@ -99,15 +104,23 @@ export async function inspectSite(site,run,send=fetch){
   ensure(b.type===type,'Unexpected '+name+' binding type. Publishing stopped.');
   return b;
  };
- ensure(binding('SITE_WORKER','plain_text').text===worker,'The Worker identity does not match Decor Tap.');
+ const marker=binding('SITE_WORKER','plain_text').text;
+ const moving=detail.resources.bindings.some(x=>x?.name==='MOVE_TO');
+ const moveTo=moving?binding('MOVE_TO','plain_text').text:undefined;
+ if(moving){
+  ensure(acceptsMove(marker,moveTo,url)&&new URL(url).hostname.split('.')[0]===worker,
+   'Unrecognised address change. Publishing stopped.');
+ }else ensure(marker===worker,'The Worker identity does not match Decor Tap.');
+ ensure(matchesAddress(site),'Unexpected Decor Tap address.');
  const release=binding('RELEASE_ID','plain_text').text;
  ensure(typeof release==='string'&&/^[a-f0-9]{24}$/.test(release),'Unknown Decor Tap release.');
  binding('AUTH_PEPPER','secret_text');
  const db=binding('DB','d1').id;
  ensure(validID(db),'Invalid Worker database binding.');
  const listed=metadata(run,['d1','list','--json']);
- ensure(databaseID(JSON.stringify(listed),worker)===db,'The Worker binding and D1 database ID do not match. Publishing stopped.');
- const state=siteState({account,worker,db,url,mode:'existing-only',workerId});
+ ensure(databaseID(JSON.stringify(listed),d1Name(site))===db,'The Worker binding and D1 database ID do not match. Publishing stopped.');
+ const state=siteState({account,worker,db,url,mode:'existing-only',workerId,
+  databaseName:isRenamed(worker)?d1Name(site):undefined});
  let health;
  try{
   const r=await send(url+'/api/ready',{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
@@ -115,7 +128,7 @@ export async function inspectSite(site,run,send=fetch){
  }catch{}
  ensure(health?.service==='decor-tap'&&health.registration===true&&health.release===release,
   'The live Decor Tap site did not pass its health and release checks. Verify the address and try again.');
- return {state,version:id,release};
+ return {state,version:id,release,moveTo};
 }
 
 export async function verifyExisting(saved,run,send=fetch){

@@ -1,3 +1,4 @@
+import {allowedWorkerURL} from './site-address.mjs';
 import {emailAddress} from './account.mjs';
 import {readSubmissions} from './receipts.mjs';
 import {digest,random,sql,vapid,allowedEndpoint,flushNotifications,maintain} from './push.mjs';
@@ -523,8 +524,7 @@ export async function route(req,env,ctx){
 export default {
  fetch(req,env,ctx){
   const url=new URL(req.url);
-  const expected=env.SITE_WORKER;
-  const valid=url.protocol==='https:'&&!url.port&&expected&&url.hostname.split('.').length===4&&url.hostname.startsWith(expected+'.')&&url.hostname.endsWith('.workers.dev');
+  const valid=allowedWorkerURL(url,env);
   if(!env.APP_ORIGIN&&!valid)return reply({error:'Unknown host.'},403);
   return route(req,{DB:env.DB,AUTH_PEPPER:env.AUTH_PEPPER,RELEASE_ID:env.RELEASE_ID,APP_ORIGIN:env.APP_ORIGIN||url.origin},ctx);
  },

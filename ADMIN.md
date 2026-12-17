@@ -6,7 +6,7 @@ Only someone with write access to the site's database can grant or remove admin 
 
 1. After publishing, open the live **/register** link. Create a normal customer account with a new password, save the recovery code privately and continue to the catalogue.
 2. On the live website, open **My account → Account settings → Copy ID**. The account ID is the 43-character value on your own signed-in profile. A recovery code or password cannot be used here.
-3. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **D1 SQL database**, select the database named by the Publish launcher and open **Console**. The database name matches the first part of the website hostname.
+3. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **D1 SQL database**, select the database named by the Publish launcher and open **Console**. Check the D1 name in `Website-links.txt`. After moving to `weddings.decortap.workers.dev`, the database is still `decor-tap-b4eee47759`. Existing admins keep their roles and can skip this setup.
 4. Replace `YOUR_ACCOUNT_ID` between the single quotes with the ID you copied. Use the ID from the account you control. Do not choose an account solely by the email on a registration form, as emails are unverified. Execute the following query to check the row.
 
 ```sql

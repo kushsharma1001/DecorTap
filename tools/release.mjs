@@ -1,27 +1,35 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {originalName,isRenamed,matchesAddress} from '../server/site-address.mjs';
 // A new installation needs a fresh secret. A recovered one only stores identifiers.
 export function newRelease(account){
  return {account,worker:'decor-tap-'+randomBytes(5).toString('hex'),pepper:randomBytes(32).toString('base64url')};
 }
 export const validID=value=>typeof value==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
-export const workerName=name=>typeof name==='string'&&/^decor-tap-[a-f0-9]{10}$/.test(name);
+export const workerName=name=>isRenamed(name)||typeof name==='string'&&/^decor-tap-[a-f0-9]{10}$/.test(name);
+export const d1Name=state=>isRenamed(state.worker)?originalName:state.worker;
 export const workerID=id=>typeof id==='string'&&(/^[a-f0-9]{32}$/i.test(id)||validID(id));
-export function siteState({account,worker,pepper,db,url,setup,mode,workerId}){
+export function siteState({account,worker,pepper,db,url,setup,mode,workerId,databaseName}){
  if(typeof account!=='string'||!/^[0-9a-f]{32}$/i.test(account)||!workerName(worker))throw Error('Invalid deployment configuration.');
  if(db!==undefined&&!validID(db))throw Error('Invalid saved D1 ID. Restore your original deployment.json.');
  if(url!==undefined&&(typeof url!=='string'||!url||getURL(url,worker)!==url))throw Error('Invalid saved site URL.');
+ const moved=isRenamed(worker);
+ if(moved&&(!workerID(workerId)||!db||!matchesAddress({worker,url})||databaseName!==originalName||setup!==undefined))
+  throw Error('Invalid settings for the saved website address.');
+ if(!moved&&databaseName!==undefined)throw Error('Unexpected saved D1 name.');
+ const identity=moved?{databaseName}:{};
  // The recovered format can only ever be used for updates. It is never
  // accepted by the first-publication path and contains no private key.
  if(mode!==undefined){
   if(mode!=='existing-only'||!workerID(workerId)||!db||!url||setup!==undefined||pepper!==undefined)
    throw Error('Invalid recovered configuration.');
-  return {account,worker,db,url,mode,workerId};
+  return {account,worker,db,url,mode,workerId,...identity};
  }
- if(workerId!==undefined||typeof pepper!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(pepper))
+ if((workerId!==undefined&&(!workerID(workerId)||!db||!url||setup!==undefined))||typeof pepper!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(pepper))
   throw Error('Invalid deployment configuration.');
- const state={account,worker,pepper,db,url};
+ const state={account,worker,pepper,db,url,...identity};
+ if(workerId!==undefined)state.workerId=workerId;
  // Only this publisher can mark a brand new installation as unfinished.
  // A legacy file without an identifier is never treated as a new installation.
  if(setup!==undefined){
@@ -40,7 +48,7 @@ export function settings(state,id){
   assets:{directory:'./dist',run_worker_first:['/api/*'],not_found_handling:'single-page-application'},
   vars:{SITE_WORKER:state.worker,RELEASE_ID:id},
   secrets:{required:['AUTH_PEPPER']},
-  d1_databases:[{binding:'DB',database_name:state.worker,database_id:state.db}],
+  d1_databases:[{binding:'DB',database_name:d1Name(state),database_id:state.db}],
   triggers:{crons:['*/5 * * * *']}
  };
 }

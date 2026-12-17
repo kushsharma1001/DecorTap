@@ -3,6 +3,25 @@ DECOR TAP    /    PUBLISH YOUR WEBSITE
 On Windows, extract the complete ZIP and open Publish-Decor-Tap.cmd.
 Type a number and press Enter. An empty choice closes the publisher.
 
+ONE-TIME MOVE TO weddings.decortap.workers.dev
+   Leave Cloudflare dashboard settings alone. Use the original Windows
+   profile. The old link will stop working. Submit plans to be shared
+   before moving and keep a separate copy of private drafts and favourites.
+   Open Publish-Decor-Tap.cmd. Option 4 appears for the original address
+   decor-tap-b4eee47759.decortap.workers.dev or wedding.decortap.workers.dev.
+   Either one can move directly to weddings.decortap.workers.dev.
+
+   Choose 4. Change Website Address. Check the old and new addresses
+   and the original D1 name decor-tap-b4eee47759. Type MOVE and press
+   Enter. Wait for "Address change complete." If interrupted and the old
+   URL is still saved, run option 4 again. If settings are missing,
+   recover the active URL with 2. Never use 3 for this move.
+
+   Sign in again and check the planner and customer accounts. For browser
+   notifications, choose Alerts > Enable on this device. Replace old
+   bookmarks using Website-links.txt. Use 1 for all future updates.
+   The existing database and admin account remain in use.
+
 1. UPDATE EXISTING WEBSITE
    Use this when your saved website address is correct. Sign in to the
    original Cloudflare account if asked. The app is published on the same
