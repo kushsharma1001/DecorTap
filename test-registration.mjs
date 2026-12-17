@@ -90,7 +90,7 @@ try{
   const missing={...base};delete missing[field];
   assert.equal((await profile('test-'+field).request('register',missing)).status,400,field);
  }
- for(const [key,value] of Object.entries({name:'   ',email:'mira@invalid',phone:'123*invalid',username:'a',proof:''})){
+ for(const [key,value] of Object.entries({name:'   ',email:'mira@invalid',phone:'123*invalid',username:'#',proof:''})){
   assert.equal((await profile('bad-'+key).request('register',{...base,[key]:value})).status,400,key);
  }
  assert.equal(db.prepare('SELECT count(*) AS n FROM customer_accounts').first().n,0);
@@ -274,6 +274,99 @@ try{
  assert.equal(db.prepare('SELECT role FROM account_roles WHERE account_id=?').bind(oldViewer.accountId).first().role,'customer');
  console.log('Passed fresh install without admins, database promotion and revocation, stable history and password changes, role checks and repeat deployment.');
  console.log('Passed all mandatory fields, duplicate email and username protection, email and username login, original accounts and recovery.');
+ // New handles must use the same salt for registration, both logins and recovery.
+ const sample=await profile('ui').open('/register');
+ sample.run(`{
+  assert.ok(workspace.innerHTML.includes('#abhiwedsdiya'));
+  assert.ok(workspace.innerHTML.includes('Use my email'));
+  assert.ok(workspace.innerHTML.includes('aria-describedby="usernameTip"'));
+  assert.match(workspace.innerHTML,/name="username"[^>]*maxlength="160"/);
+  const email={value:'',reportValidity(){return !!this.value}};
+  const username={value:'example',dataset:{},focus(){},select(){}};
+  const form=email.form=username.form={id:'loginForm',elements:{email,username}};
+  actions.useMyEmail(null,{form});
+  assert.equal(username.value,'example');
+  email.value='email@example.test';
+  actions.useMyEmail(null,{form});
+  assert.equal(username.value,email.value);
+  const input=target=>workspace.listeners.input.forEach(f=>f({target}));
+  email.value='fix@example.test';input(email);
+  assert.equal(username.value,email.value);
+  username.value='#custom';input(username);
+  email.value='later@example.test';input(email);
+  assert.equal(username.value,'#custom');
+ }`);
+ for(const [i,username] of ['#','##two','a#b','#two words','@prefix','a@bad','a@b@c.test','#admin','support','!test','a'.repeat(65),'#'+'a'.repeat(65)].entries()){
+  const blocked=profile('invalid-'+i);
+  assert.equal((await blocked.request('register',{...base,username,email:'invalid@example.test'})).status,400,username);
+  const attempt=await blocked.submit('register',{...data,username,email:'invalid@example.test'});
+  assert.ok(attempt.err&&!attempt.recovery,username);
+ }
+ const longMail='x'.repeat(64)+'@'+'z'.repeat(60)+'.'+'a'.repeat(29)+'.test';
+ assert.equal(longMail.length,160);
+ const cases=[
+  ['#AbhiWedsDiya','abhi@example.test'],['pair+one@example.test','Pair+one@Example.test'],
+  ['long.email+as.a.username@example.test','invitee@example.test'],['#अभिऔरदिया','couple@example.test'],
+  ['A','short@example.test'],['#'+'z'.repeat(64),'long@example.test'],[longMail,longMail],
+  ['our_very.long-wedding.username.2027','regular@example.test']
+ ];
+ for(const [i,[username,email]] of cases.entries()){
+  const p=profile('new-'+i),key=random(),fresh=profile('fresh-'+i);
+  const setup=await p.submit('register',{...data,username,email,key});
+  assert.equal(setup.last,201,setup.err);assert.equal(setup.recovery.length,43);
+  const profileData=await getViewer(p);
+  assert.equal(profileData.username,username.toLowerCase().normalize('NFC'));
+  assert.equal(profileData.email,email.toLowerCase());
+  assert.equal(profileData.planner,false);
+  const session=await p.open('/customer');
+  const displayed=session.run('accountLabel(viewer)');
+  assert.equal(displayed,(username.startsWith('#')||username.includes('@')?'':'@')+profileData.username);
+  if(username.toLowerCase()===email.toLowerCase())assert.equal(session.run('accountHeading()').split(displayed).length,2);
+  for(const identifier of new Set([username.toUpperCase(),email.toUpperCase()])){
+   const browser=profile('login-'+i);
+   const result=await browser.submit('signin',{username:identifier,key});
+   assert.equal(result.next,'/customer',result.err);assert.deepEqual(await getViewer(browser),profileData);
+  }
+  if(i<=2){
+   await session.run(`(async()=>{
+    plan.lines=[{name:'Chair',qty:5,fn:'Haldi',id:'goldchair',notes:'',link:'',photo:''}];
+    enquiryDialog();assert.ok(content.innerHTML.includes('<strong>'+accountLabel(viewer)+'</strong>'));
+    await receiveRequest(captureEnquiry({name:'Test',contact:'reply@example.test'},new Set(['Haldi'])));
+   })()`);
+   const received=(await (await owner.request('studio')).json()).studio.inbox;
+   assert.ok(received.some(t=>t.submittedBy===displayed),displayed);
+   const resetKey=random();
+   const recovered=await fresh.submit('recover',{username:email,key:resetKey,recovery:setup.recovery});
+   assert.equal(recovered.last,200,recovered.err);
+   assert.equal((await p.request('submissions')).status,401);
+   assert.equal((await p.submit('signin',{username,key:resetKey})).last,200);
+   const changedKey=random();
+   assert.equal(await edit(await p.open('/customer'),'changePassword',{currentPassword:resetKey,newPassword:changedKey,confirmation:changedKey}),'');
+   assert.equal((await fresh.submit('signin',{username:email,key:changedKey})).last,200);
+   assert.deepEqual(await getViewer(fresh),profileData);
+  }
+ }
+ const countUsers=()=>db.prepare('SELECT count(*) n FROM customer_accounts').first().n;
+ const numUsers=countUsers();
+ for(const [i,[username,email]] of [
+  ['#abhiwedsdiya','duplicate@example.test'],
+  ['ABHI@example.test','conflict1@example.test'],
+  ['conflict2',cases[2][0].toUpperCase()],
+  ['PAIR+ONE@EXAMPLE.TEST','conflict3@example.test']
+ ].entries()){
+  const result=await profile('duplicate-'+i).submit('register',{...data,username,email});
+  assert.equal(result.last,409,result.err);assert.match(result.err,/unavailable/);
+  assert.equal(countUsers(),numUsers);
+ }
+ const simultaneous=await Promise.all([
+  profile('concurrent-a').request('register',{...base,username:'winner@example.test',email:'another@example.test'}),
+  profile('concurrent-b').request('register',{...base,username:'concurrent',email:'WINNER@example.test'})
+ ]);
+ assert.deepEqual(simultaneous.map(res=>res.status).sort(),[201,409]);
+ assert.equal(countUsers(),numUsers+1);
+ db.exec(bootSQL);
+ assert.equal((await profile('admin-returning').submit('admin',{username:ownerLogin.email,key:ownerLogin.key})).next,'/inbox');
+ console.log('Verified email shortcut, hashtags, Unicode, length boundaries, both sign-ins, reset, settings, planner labels and concurrent alias collisions.');
  console.log('Verified public registration, duplicate blocking, password sign-in, role checks, event sharing, private history, recovery and revocation.');
  console.log('Verified launcher settings, repeatable SQL and simulated health checks. No cloud calls were made.');
 } finally{db.close()}

@@ -49,9 +49,18 @@ async function keyed(env,purpose,subject){
  return Buffer.from(await crypto.subtle.sign('HMAC',key,utf.encode(JSON.stringify([purpose,subject])))).toString('base64url');
 }
 function accountName(value){
- const name=typeof value==='string'?value.trim().toLowerCase():'';
- check(/^[a-z0-9][a-z0-9._-]{2,29}$/.test(name)&&!['planner','admin','decortap','support','decor-tap'].includes(name),'Choose a username of 3–30 letters or numbers. Dots, hyphens and underscores are allowed.');
+ const name=typeof value==='string'?value.trim().toLowerCase().normalize('NFC'):'';
+ if(name.includes('@'))return '@'+contactEmail(name);
+ const word=name.replace(/^#/,'');
+ check(/^[\p{L}\p{N}][\p{L}\p{N}\p{M}._-]*$/u.test(word),
+  'Try a name, a hashtag like #abhiwedsdiya or your email. Leave out spaces.');
+ check([...word].length<=64,'Use up to 64 characters after the optional #, or use your email.');
+ check(!['planner','admin','decortap','support','decor-tap'].includes(word),'This username is reserved. Try your own name or wedding hashtag.');
  return '@'+name;
+}
+function submissionName({username,email}){
+ if(!username)return email;
+ return username.startsWith('#')||username.includes('@')?username:'@'+username;
 }
 function contactFields(data){
  const name=typeof data.name==='string'?data.name.trim().replace(/\s+/g,' '):'';
@@ -75,7 +84,9 @@ function contactPhone(value){
  return phone;
 }
 const addContacts=(db,id,contact)=>sql(db,'INSERT INTO customer_contacts(account_id,email,phone) VALUES(?,?,?)',id,contact.email,contact.phone);
-const emailExists=(db,email)=>sql(db,'SELECT 1 AS present FROM customer_contacts WHERE email=?',email).first();
+// Both login fields share a namespace. The database guards concurrent sign-ups.
+const loginTaken=(db,value)=>sql(db,`SELECT 1 AS present FROM customer_accounts WHERE email=?
+ UNION ALL SELECT 1 FROM customer_contacts WHERE email=? LIMIT 1`,'@'+value,value).first();
 
 // Self-registered accounts keep their original @username as the password derivation
 // identity. Resolve aliases before computing either the salt or verifier.
@@ -85,8 +96,9 @@ async function resolveIdentifier(db,data){
  if(!id.includes('@')||id.startsWith('@'))return accountName(id.replace(/^@/,''));
  check(id.length<=160,'Enter your email or username.');
  const account=await sql(db,'SELECT a.email AS handle FROM customer_contacts c JOIN customer_accounts a ON a.id=c.account_id WHERE c.email=?',id).first();
- // Unknown emails receive an opaque salt and the same sign-in failure as a bad password.
- return account?.handle||'unknown:'+id;
+ // An email can itself be the username. Before registration the contact row
+ // does not exist yet, so derive the same salt from the prospective handle.
+ return account?.handle||'@'+id;
 }
 function verifier(env,handle,proof){
  check(typeof proof==='string'&&/^[a-f0-9]{64}$/.test(proof),'Enter your password.');
@@ -134,7 +146,7 @@ async function changeAccount(req,env,action){
    row=await sql(db,'INSERT INTO customer_contacts(account_id,email,phone) SELECT ?,?,? WHERE EXISTS ('+authorized+') RETURNING phone',id,email,phone,...args).first();
   }catch(e){
    if(await sql(db,'SELECT 1 FROM customer_contacts WHERE account_id=?',id).first())fail(409,'Contact details have already been saved.');
-   if(await emailExists(db,email))fail(409,'Email unavailable. Use a different address.');
+   if(await loginTaken(db,email))fail(409,'Email unavailable. Use a different address.');
    throw e;
   }
  }else{
@@ -168,8 +180,8 @@ async function passwordAuth(req,env,ip,route){
    sql(db,'INSERT INTO account_roles(account_id) VALUES(?)',id),insertSession];
   try{await db.batch(queries)}
   catch(err){
-   if(await sql(db,'SELECT id FROM customer_accounts WHERE email=?',handle).first())fail(409,'Username unavailable. Try a different one or sign in.');
-   if(await emailExists(db,contact.email))fail(409,'Email unavailable. Try a different address or sign in.');
+   if(await loginTaken(db,handle.slice(1)))fail(409,'Username unavailable. Try a different one or sign in.');
+   if(await loginTaken(db,contact.email))fail(409,'Email unavailable. Try a different address or sign in.');
    throw err;
   }
   answer.recovery=recovery;
@@ -260,7 +272,7 @@ async function manageCustomer(req,db){
  let email;
  try{email=emailAddress(address)}catch{fail(400,'Enter a valid customer email.')}
  check(['add','rotate','disable'].includes(mode));
- if(mode==='add'&&await emailExists(db,email))fail(409,'This email already has a registered account.');
+ if(mode==='add'&&await loginTaken(db,email))fail(409,'This email already has a registered account.');
  const previous=await sql(db,'SELECT id FROM customer_accounts WHERE email=?',email).first();
  if(mode==='add'&&previous)fail(409,'Customer already exists. Use Replace key to restore access.');
  if(mode!=='add'&&!previous)fail(404,'No customer found for this email.');
@@ -339,7 +351,7 @@ async function customerRequest(req,env,ctx){
  check(events.every(e=>items.some(i=>i.fn===e.name)),'Choose at least one item for each event.');
  const now=clock();
  const snapshot={id:raw.id,client,occasion:raw.occasion,items,events,created:new Date(now).toISOString()};
- const ticket={...snapshot,submittedBy:buyer.username?'@'+buyer.username:buyer.email,stage:'New',internal:''};
+ const ticket={...snapshot,submittedBy:submissionName(buyer),stage:'New',internal:''};
  const doc=JSON.stringify(ticket);check(utf.encode(doc).length<=650000,'Shorten the enquiry and try again.');
  ops.push(sql(db,"INSERT INTO records(bucket,id,doc,updated) VALUES('inbox',?,?,?)",ticket.id,doc,now),
   sql(db,'INSERT INTO customer_submissions(ticket,customer,fingerprint,snapshot) VALUES(?,?,?,?)',ticket.id,buyer.key,fingerprint,JSON.stringify(snapshot)),

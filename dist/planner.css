@@ -311,6 +311,10 @@ img.option-photo{width:100%;border-radius:13px;max-height:320px}
 .signup-shell .stack{gap:13px}
 .signup-shell #loginForm .hint{margin-top:-7px;font-size:.875rem}
 .signup-shell .field{gap:5px}
+.username-label{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap;margin-block:-7px}
+.username-label .text-action{font-size:.875rem;text-decoration:underline;text-underline-offset:3px}
+#usernameTip strong{color:var(--forest);white-space:nowrap}
+.auth-content{overflow-wrap:anywhere}
 .signup-shell .access-links{justify-content:center}
 .account-link{margin-bottom:20px}
 @media(max-width:760px){

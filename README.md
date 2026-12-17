@@ -15,7 +15,7 @@ Promotion keeps your original account, account settings, plans and history. Your
 
 ## Customer journey
 
-1. Open the customer link and choose **Create account**. Enter your full name, email, phone number, username and password. All five fields are required. Use a unique username and email, and a password with at least 12 characters. Save the recovery code privately. The planner does not need to issue an invitation.
+1. Open the customer link and choose **Create account**. Enter your full name, email, phone number, username and password. All five fields are required. Choose **Use my email**, enter an email address, or pick a unique name or hashtag like `#abhiwedsdiya`. Names can have 1 to 64 characters plus an optional leading `#`. Start with a letter or number. Letters in Indian scripts, digits, dots, underscores and hyphens are supported. Email addresses can have up to 160 characters. Your planner sees your username on enquiries. Use a password with at least 12 characters. Save the recovery code privately. The planner does not need to issue an invitation.
 2. Choose Wedding, Birthday or Anniversary. Add products, quantities, colours and reference photos. Assign each item to its event, such as Haldi or Sangeet.
 3. In **My plan**, add dates and venues. Choose **Review & share** and **Share with planner**. Check just the events you want to send. Leave the rest in your draft.
 4. Review the prefilled name and phone number. You can change the contact for an enquiry before choosing **Submit enquiry**. Only the selected events, their reference images and the details on this form are submitted.

@@ -1,5 +1,13 @@
 DECOR TAP    /    PUBLISH YOUR WEBSITE
 
+UPDATING YOUR LIVE SITE ON WINDOWS?
+Use the same Windows profile and Cloudflare account as before. Check for
+%USERPROFILE%\.decor-tap-web-publish\deployment.json before publishing.
+Keep it private. If missing, restore the original file before continuing.
+Extract this ZIP to a fresh folder and run Publish-Decor-Tap.cmd. The
+launcher updates the same site and database using the saved settings.
+You can skip registration and admin setup if already completed.
+
 WINDOWS 11
 Open WINDOWS-SETUP.html in Edge or Chrome for the full nine-step guide.
 Use Publish-Decor-Tap.cmd for Cloudflare. Start-Decor-Tap.cmd is local only.

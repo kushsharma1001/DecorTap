@@ -13,7 +13,7 @@ function userNav(){
 function loginCustomer(){signInPage()}
 function accountHeading(){
  return `<div class="buyer-heading"><div class="buyer-mark">${icon('person',22)}</div>
- <div><strong>${h(viewer.name||'Customer account')}</strong><small>${h([viewer.username?'@'+viewer.username:'',viewer.email].filter(Boolean).join(' · '))}</small></div>
+ <div><strong>${h(viewer.name||'Customer account')}</strong><small>${h([...new Set([accountLabel(viewer),viewer.email].filter(Boolean))].join(' · '))}</small></div>
  ${btn('customerLogout','Sign out','text-action')}</div>
  ${viewer.username?btn('accountSettings',icon('person',17)+' Account settings','btn outline wide account-link'):''}`;
 }

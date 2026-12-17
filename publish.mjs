@@ -88,6 +88,7 @@ async function publish(){
  console.log('Use a Workers Free account only. This launcher never purchases a domain or changes your billing plan.\n');
  mkdirSync(home,{recursive:true,mode:0o700});
  if(process.platform!=='win32')chmodSync(home,0o700);
+ if(!existsSync(join(root,'drizzle','0008_login_aliases.sql')))throw Error('The database update for email usernames is missing. Extract the full ZIP and try again.');
  const saved=existsSync(statePath)?siteState(JSON.parse(readFileSync(statePath,'utf8'))):null;
  if(saved)store(saved);
  install();

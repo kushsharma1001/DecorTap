@@ -66,7 +66,12 @@ function signInPage(message=''){
  const planner=pendingRole==='planner',create=routeMode==='register',reset=routeMode==='recover',invited=routeMode==='invite';
  const disabled=location.protocol==='file:';
  const title=planner?'Admin sign-in':create?'Create your account':reset?'Reset password':invited?'Private invitation':'Welcome back';
- const username=accountInput('Username','username','e.g. ananya_k','text',30,'autocomplete="username" minlength="3" autocapitalize="none" spellcheck="false"');
+ const username=`<div class="field username-field">
+  <div class="username-label"><label for="signupUsername">Username</label>
+   ${btn('useMyEmail','Use my email','text-action','aria-controls="signupUsername"')}</div>
+  <input id="signupUsername" name="username" type="text" required maxlength="160" placeholder="A name, hashtag or email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="usernameTip">
+ </div>
+ <p id="usernameTip" class="hint">Try a wedding hashtag like <strong>#abhiwedsdiya</strong>. Your planner will see your username with each enquiry.</p>`;
  const identifier=accountInput('Email or username','username','Enter your email or username','text',160,'autocomplete="username" autocapitalize="none" spellcheck="false"');
  const email=accountInput('Email','email','you@example.com','email',160,'autocomplete="username" autocapitalize="none" spellcheck="false"');
  const modeButton=(id,title)=>prBtn('accessMode',title,id,'text-action');
@@ -81,7 +86,6 @@ function signInPage(message=''){
  ${planner||create||reset||invited?'':`<div class="new-account"><span>New to Decor Tap?</span>${modeButton('register','Create account')}</div>`}
  <form id="loginForm" method="post" class="stack">
  ${create?fullName+contactInputs()+username:invited?email:identifier}
- ${create?hint('Use 3–30 letters or numbers. Dots, underscores and hyphens are allowed.'):''}
  ${reset?field('Recovery code','recovery','','Paste your code','password','required autocomplete="off" spellcheck="false"'):''}
  ${passwordInput(secret,'key',create||reset,invited?'Private key':'Your password')}
  <p id="loginError" role="alert">${h(message)}</p>
@@ -103,6 +107,23 @@ actions.accessMode=mode=>{
  history.replaceState(null,'',mode==='register'?'/register':pendingRole==='planner'?'/planner':'/');
  signInPage();
 };
+actions.useMyEmail=(_,button)=>{
+ if(isSigningIn)return;
+ const {email,username}=button.form.elements;
+ if(!email.reportValidity())return;
+ username.value=email.value.trim();
+ username.dataset.linked='yes';
+ $('#loginError').textContent='';
+ username.focus();
+ username.select();
+};
+// Keep a copied email up to date until the customer types a custom username.
+workspace.addEventListener('input',({target})=>{
+ if(routeMode!=='register'||target.form?.id!=='loginForm')return;
+ const {email,username}=target.form.elements;
+ if(target===username)delete username.dataset.linked;
+ if(target===email&&username.dataset.linked)username.value=email.value.trim();
+});
 actions.revealPassword=(_,button)=>{
  const el=button.closest('.pw-field').querySelector('input'),visible=el.type==='password';
  el.type=visible?'text':'password';button.textContent=visible?'Hide':'Show';button.setAttribute('aria-pressed',String(visible));
@@ -151,8 +172,16 @@ workspace.addEventListener('submit',async ev=>{
     if(!values.name||values.name.length<2||!/\p{L}/u.test(values.name))throw Error('Enter your full name.');
     checkContactInput(values);
    }
-   const username=(values.username||'').toLowerCase();
-   if(routeMode==='register'&&!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username))throw Error('Start your username with a letter or number and use 3–30 characters.');
+   const username=(values.username||'').toLowerCase().normalize('NFC');
+   if(routeMode==='register'){
+    if(username.includes('@')){
+     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username))throw Error('Enter a complete email address or try a hashtag like #abhiwedsdiya.');
+    }else{
+     const word=username.replace(/^#/,'');
+     if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M}._-]*$/u.test(word))throw Error('Try a name, a hashtag like #abhiwedsdiya or your email. Leave out spaces.');
+     if([...word].length>64)throw Error('Use up to 64 characters after the optional #, or use your email.');
+    }
+   }
    const proof=await passwordProof(username,password);
    result=await api(pendingRole==='planner'?'planner-signin':routeMode,routeMode==='register'
     ?{username,proof,name:values.name,email:values.email,phone:values.phone}
@@ -165,7 +194,7 @@ workspace.addEventListener('submit',async ev=>{
   window.location.replace(destination);
  }catch(error){
   $('#loginError').textContent=error.message;
-  form.elements.key.value='';
+  if(routeMode!=='register')form.elements.key.value='';
  }finally{
   isSigningIn=false;button.disabled=false;button.textContent=original;
  }

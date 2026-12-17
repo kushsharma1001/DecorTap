@@ -1466,6 +1466,10 @@ function updateSelection(form){
 panel.addEventListener('change',e=>{
  if(e.target.name==='sendEvent'&&e.target.form?.id==='requestForm')updateSelection(e.target.form);
 });
+function accountLabel({username,email}){
+ if(!username)return email;
+ return username.startsWith('#')||username.includes('@')?username:'@'+username;
+}
 function enquiryDialog(){
  const i=plan.info;
  const live=!customerCopy&&!demoMode;
@@ -1473,7 +1477,7 @@ function enquiryDialog(){
  const intro=customerCopy?'Download the selected events and share the file with your planner.':demoMode?'Preview only. Use sample details.':'Only checked events, their reference photos and the details below will reach your planner.';
  popup(customerCopy?'Prepare enquiry':'Share with planner',`<div class="stack"><p class="intro">${intro}</p>
  ${groupPicker()}<div class="summary" aria-live="polite" id="selectionSummary">${selectionSummary(new Set(readyGroups().map(g=>g.f)))}</div>
- ${live?`<p class="hint wrapany">Submitting as <strong>${h(viewer.username?'@'+viewer.username:viewer.email)}</strong></p>`:''}
+ ${live?`<p class="hint wrapany">Submitting as <strong>${h(accountLabel(viewer))}</strong></p>`:''}
  ${field('Name for this enquiry','name',i.name||(live?viewer.name:''),'Name or couple’s names','text','required autocomplete="name"')}
  ${field('Contact phone or email for this enquiry','contact',i.phone||(live?(viewer.phone||viewer.email):''),'How can we reach you?','text','required')}
  <div class="columns">${field('City','city',i.city,'City') }${field('Budget (₹)','budget',i.budget,'Optional','number','min="0" max="999999999"')}</div>
