@@ -2,7 +2,7 @@
 import {spawn,spawnSync} from 'node:child_process';
 import {listSites,inspectSite,verifyExisting} from './tools/existing-site.mjs';
 import {canMove,changeAddress} from './tools/change-address.mjs';
-import {matchesAddress,targetURL} from './server/site-address.mjs';
+import {accountDomain,accountSite,generatedName,acceptsMove} from './server/site-address.mjs';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync,chmodSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join,dirname} from 'node:path';
@@ -128,13 +128,24 @@ function saveRecovered(state,profile){
 }
 async function recover(account,profile){
  console.log('\nLooking for existing Decor Tap sites. Recovery does not publish or run setup SQL.');
- const sites=(await listSites(account,run)).filter(s=>s.url&&matchesAddress(s));
+ const sites=[],verified=new Map();
+ for(const site of await listSites(account,run)){
+  if(!site.url)continue;
+  if(generatedName(site.worker))sites.push(site);
+  else if(accountSite(site)){
+   // Do not present unrelated account Workers as Decor Tap sign-in pages.
+   let checked;
+   try{checked=await inspectSite(site,run)}catch{continue}
+   verified.set(site.workerId,checked);
+   sites.push(site);
+  }
+ }
  if(!sites.length)throw Error('No enabled Decor Tap websites were found. Check the original Cloudflare account and workers.dev address. No site was created.');
  sites.forEach((s,i)=>console.log('  '+(i+1)+'. '+s.url));
  const answer=await prompt('Select the number of your original website, or press Enter to cancel.');
  if(!/^[1-9]\d*$/.test(answer)||!sites[Number(answer)-1])throw Error('Recovery cancelled. No settings were changed.');
  const selected=sites[Number(answer)-1];
- const checked=await inspectSite(selected,run);
+ const checked=verified.get(selected.workerId)||await inspectSite(selected,run);
  const {state}=checked;
  if(profile.saved&&(state.worker!==profile.saved.worker||state.account!==profile.saved.account||
     profile.saved.db&&state.db!==profile.saved.db))throw Error('The website differs from your unfinished setup. Original settings kept.');
@@ -160,10 +171,11 @@ function checkBinding(state){
  const id=databaseID(listDatabases(),d1Name(state));
  if(!id||id!==state.db)throw Error('The original D1 database name and ID could not be verified. Publishing stopped. Check your Cloudflare account and deployment.json.');
 }
-function writeConfig(state,release,move=false){
+function writeConfig(state,release,targetURL){
  const data=settings(state,release);
- if(move){
-  if(!canMove(state))throw Error('Invalid site for address change.');
+ if(targetURL!==undefined){
+  if(!canMove(state)||!acceptsMove(state.worker,targetURL,state.url))throw Error('Invalid site for address change.');
+  data.vars.SITE_DATABASE=d1Name(state);
   data.vars.MOVE_TO=targetURL;
  }
  temporaryFile(config,JSON.stringify(data,null,2));
@@ -199,7 +211,7 @@ async function firstPublish(saved,account,release){
  let state=saved;
  if(state&&!state.setup)throw Error('Setup cannot run on a completed website.');
  const prior=await listSites(account,run);
- if(prior.some(s=>matchesAddress(s)&&(!state||s.worker===state.worker)))throw Error('This account already has a Decor Tap Worker. '+restore);
+ if(prior.some(s=>generatedName(s.worker)&&(!state||s.worker===state.worker)))throw Error('This account already has a Decor Tap Worker. '+restore);
  if(!state){
   const rows=databaseList(listDatabases());
   if(rows.some(d=>/^decor-tap-[a-f0-9]{10}$/i.test(d.name)))throw Error('This Cloudflare account already has a Decor Tap database. '+restore);
@@ -246,7 +258,7 @@ async function publish(){
  console.log('  2. Recover Existing Website   Reconnect this PC. No deployment.');
  console.log('  3. Create New Website         First publication or resume initial setup.');
  const offerMove=canMove(saved);
- if(offerMove)console.log('  4. Change Website Address     Move to '+targetURL);
+ if(offerMove)console.log('  4. Change Website Address     Choose a new prefix for .'+accountDomain);
  const choice=await prompt(offerMove?'\nChoose 1, 2, 3 or 4. Press Enter to exit.':'\nChoose 1, 2 or 3. Press Enter to exit.');
  if(!choice){console.log('Closed without changes.');return}
  const moving=offerMove&&choice==='4';
@@ -284,17 +296,23 @@ async function publish(){
    store(next);
    expected=JSON.stringify(next,null,2);
   };
-  const stage=original=>{
+  const stage=(original,targetURL)=>{
    checkLocal();
-   writeConfig(original,release,true);
-   const result=run(args,{allowFailure:true,quiet:true});
+   writeConfig(original,release,targetURL);
+   let result;
+   try{result=run(args,{allowFailure:true,quiet:true})}
+   finally{
+    // No local deployment config is needed during the rename or its retries.
+    rmSync(config,{force:true});
+    temporary.delete(config);
+   }
    const url=getURL(result.raw+' '+result.errors,original.worker);
    if(!result.ok||url&&url!==original.url)
     throw Error('Could not verify the app update at the old address. No rename requested. Check Cloudflare and retry option 4.');
    return release;
   };
   state=await changeAddress({saved,run,prompt,stage,save,checkLocal});
-  console.log('\nAddress change complete. Keep your existing admin account and use option 1 for future updates.');
+  console.log('\nAddress change complete. Use option 1 for updates or option 4 to change the address again.');
   console.log('Sign in again and re-enable planner notifications at the new address.');
   return showLinks(state,true);
  }

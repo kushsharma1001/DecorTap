@@ -1,23 +1,23 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {originalName,isRenamed,matchesAddress} from '../server/site-address.mjs';
+import {validLabel,generatedName,accountSite} from '../server/site-address.mjs';
 // A new installation needs a fresh secret. A recovered one only stores identifiers.
 export function newRelease(account){
  return {account,worker:'decor-tap-'+randomBytes(5).toString('hex'),pepper:randomBytes(32).toString('base64url')};
 }
 export const validID=value=>typeof value==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
-export const workerName=name=>isRenamed(name)||typeof name==='string'&&/^decor-tap-[a-f0-9]{10}$/.test(name);
-export const d1Name=state=>isRenamed(state.worker)?originalName:state.worker;
+export const workerName=validLabel;
+export const d1Name=state=>state.databaseName??state.worker;
 export const workerID=id=>typeof id==='string'&&(/^[a-f0-9]{32}$/i.test(id)||validID(id));
 export function siteState({account,worker,pepper,db,url,setup,mode,workerId,databaseName}){
  if(typeof account!=='string'||!/^[0-9a-f]{32}$/i.test(account)||!workerName(worker))throw Error('Invalid deployment configuration.');
  if(db!==undefined&&!validID(db))throw Error('Invalid saved D1 ID. Restore your original deployment.json.');
  if(url!==undefined&&(typeof url!=='string'||!url||getURL(url,worker)!==url))throw Error('Invalid saved site URL.');
- const moved=isRenamed(worker);
- if(moved&&(!workerID(workerId)||!db||!matchesAddress({worker,url})||databaseName!==originalName||setup!==undefined))
-  throw Error('Invalid settings for the saved website address.');
- if(!moved&&databaseName!==undefined)throw Error('Unexpected saved D1 name.');
+ const moved=databaseName!==undefined;
+ if(moved&&(!workerID(workerId)||!db||!accountSite({worker,url})||!generatedName(databaseName)||
+    databaseName===worker||setup!==undefined))throw Error('Invalid settings for the saved website address.');
+ if(!moved&&!generatedName(worker))throw Error('Missing original D1 name.');
  const identity=moved?{databaseName}:{};
  // The recovered format can only ever be used for updates. It is never
  // accepted by the first-publication path and contains no private key.
@@ -46,7 +46,7 @@ export function settings(state,id){
   compatibility_flags:['nodejs_compat'],workers_dev:true,preview_urls:false,
   account_id:state.account,
   assets:{directory:'./dist',run_worker_first:['/api/*'],not_found_handling:'single-page-application'},
-  vars:{SITE_WORKER:state.worker,RELEASE_ID:id},
+  vars:{SITE_WORKER:state.worker,RELEASE_ID:id,...(state.databaseName?{SITE_DATABASE:state.databaseName}:{})},
   secrets:{required:['AUTH_PEPPER']},
   d1_databases:[{binding:'DB',database_name:d1Name(state),database_id:state.db}],
   triggers:{crons:['*/5 * * * *']}

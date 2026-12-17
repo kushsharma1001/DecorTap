@@ -67,7 +67,7 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 <header><div class="wrap">
 <div class="tag">Windows 11 &nbsp; / &nbsp; Cloudflare Workers Free</div>
 <h1>Publish Decor Tap</h1>
-<p>Use 1 for updates, 2 for recovery or 4 for the one-time move to weddings.decortap.workers.dev. The nine setup steps are for a new website.</p>
+<p>Use 1 for updates, 2 for recovery or 4 to change your address whenever you need to. The nine setup steps are for a new website.</p>
 </div></header>
 <div class="wrap grid">
 <aside>
@@ -106,14 +106,19 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 <article class="mode"><b>3</b><div><h3>Create New Website</h3>
 <p>Choose this only for first-time setup or to resume an unfinished installation. A fresh setup asks for <code>CREATE NEW SITE</code>, then creates a public site and an empty D1 database. Follow the nine steps below.</p></div></article>
 <article class="mode"><b>4</b><div><h3>Change Website Address</h3>
-<p>Use this option to move directly from <code>decor-tap-b4eee47759.decortap.workers.dev</code> or <code>wedding.decortap.workers.dev</code> to <strong>weddings.decortap.workers.dev</strong>. Leave the Cloudflare dashboard settings unchanged. If you lost your local settings, use option 2 first.</p>
+<p>Use this whenever you want to change the part before <code>.decortap.workers.dev</code>. Keep the Cloudflare dashboard settings unchanged.</p>
+<div class="helper"><label for="prefix">Preview a new website address</label>
+<input type="text" id="prefix" spellcheck="false" autocomplete="off" placeholder="events" aria-describedby="prefixHelp addressPreview">
+<output id="addressPreview" for="prefix" style="display:block;overflow-wrap:anywhere;color:var(--green);font-weight:600" aria-live="polite"></output>
+<small id="prefixHelp">This preview stays on your computer. The publisher checks availability when you choose option 4.</small></div>
 <ol>
-<li>Save any private drafts and favourites separately. Submit plans you want to share before the move. The old link will stop working.</li>
-<li>Choose <strong>4</strong> and verify that you are moving to <code>weddings.decortap.workers.dev</code>. Confirm the original database <code>decor-tap-b4eee47759</code>. Type <code>MOVE</code> and press <kbd>Enter</kbd>.</li>
-<li>Wait for <strong>Address change complete</strong>. If interrupted with the old URL still saved, reopen the publisher and choose 4 again. Keep your settings. Do not use option 3.</li>
-<li>Sign in at the new address. Check the planner dashboard and a customer account. For browser push, choose <strong>Alerts → Enable on this device</strong>. Replace old links using <code>Website-links.txt</code>.</li>
+<li>Save private drafts and favourites separately. Submit any plans you want to share. The old link will stop working.</li>
+<li>Choose <strong>4</strong> in <strong>Publish-Decor-Tap.cmd</strong>. Enter only a prefix such as <code>events</code>. Use 1–63 letters, numbers or hyphens with a letter or number at each end. Try another prefix if it is taken.</li>
+<li>Check the existing URL, new URL and D1 database. Type <code>MOVE</code> and press <kbd>Enter</kbd> to confirm. An empty answer cancels before deployment.</li>
+<li>Wait for <strong>Address change complete</strong>. If interrupted, reopen option 4 and enter the same requested prefix. Use 2 if local settings are missing.</li>
+<li>Sign in again to check the planner and customer accounts. For browser push, use <strong>Alerts → Enable on this device</strong>. Replace old links using <code>Website-links.txt</code>.</li>
 </ol>
-<p>The publisher keeps your D1 database, sign-in secret and admin role. If another Worker already uses the name weddings, the publisher stops. After the move, use <strong>1</strong> for updates and <strong>2</strong> for recovery.</p></div></article>
+<p>Option 4 stays available after each rename. The original database, login secret and admin role stay in use. Choose 1 for normal updates and 2 for recovery.</p></div></article>
 <details><summary>Where are my publishing settings?</summary>
 <p>Press <kbd>Win + R</kbd> and enter <code>%USERPROFILE%\.decor-tap-web-publish</code>. Keep <code>deployment.json</code> and any backup private. To move computers, securely transfer the original file or use option 2. Never delete a working file to test recovery.</p>
 <p>The publisher keeps valid settings in place. If it detects a damaged file during recovery, it saves a private backup before replacing it. A recovered file contains site identifiers. Your original sign-in secret stays on the Worker.</p></details>
@@ -201,6 +206,16 @@ RETURNING role;</textarea>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
+const prefix=byId('prefix'),preview=byId('addressPreview');
+function previewAddress(){
+ const value=prefix.value.trim();
+ preview.textContent=!value?'Example · https://events.decortap.workers.dev':
+  /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(value)?
+   'https://'+value.toLowerCase()+'.decortap.workers.dev':
+   'Use 1–63 letters, numbers or hyphens. Start and end with a letter or number.';
+}
+prefix.addEventListener('input',previewAddress);
+previewAddress();
 const steps=[...document.querySelectorAll('main section')];
 const boxes=steps.map((item,i)=>{
  const label=document.createElement('label'),box=document.createElement('input');

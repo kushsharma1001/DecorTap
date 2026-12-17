@@ -3,24 +3,29 @@ DECOR TAP    /    PUBLISH YOUR WEBSITE
 On Windows, extract the complete ZIP and open Publish-Decor-Tap.cmd.
 Type a number and press Enter. An empty choice closes the publisher.
 
-ONE-TIME MOVE TO weddings.decortap.workers.dev
-   Leave Cloudflare dashboard settings alone. Use the original Windows
-   profile. The old link will stop working. Submit plans to be shared
-   before moving and keep a separate copy of private drafts and favourites.
-   Open Publish-Decor-Tap.cmd. Option 4 appears for the original address
-   decor-tap-b4eee47759.decortap.workers.dev or wedding.decortap.workers.dev.
-   Either one can move directly to weddings.decortap.workers.dev.
+4. CHANGE WEBSITE ADDRESS
+   Use this whenever you want to change the part before .decortap.workers.dev.
+   It stays available after every move on this account. If your settings
+   are missing, recover the working site with option 2 first.
 
-   Choose 4. Change Website Address. Check the old and new addresses
-   and the original D1 name decor-tap-b4eee47759. Type MOVE and press
-   Enter. Wait for "Address change complete." If interrupted and the old
-   URL is still saved, run option 4 again. If settings are missing,
-   recover the active URL with 2. Never use 3 for this move.
+   Save private drafts and favourites separately before changing addresses.
+   The old link will stop working. Customers can submit any plans they want
+   to share with the planner before the switch.
 
-   Sign in again and check the planner and customer accounts. For browser
-   notifications, choose Alerts > Enable on this device. Replace old
-   bookmarks using Website-links.txt. Use 1 for all future updates.
-   The existing database and admin account remain in use.
+   Open Publish-Decor-Tap.cmd under the same Windows account, then choose 4.
+   Enter only a prefix such as events to get events.decortap.workers.dev.
+   Use 1 to 63 letters, numbers or hyphens. Start and end with a letter or
+   number. The publisher lowercases letters and checks for name conflicts.
+
+   Check the old address, new address and original database. Type MOVE and
+   press Enter to confirm. Press Enter without typing anything to cancel.
+   Wait for "Address change complete." No Cloudflare dashboard edits needed.
+   If interrupted, reopen option 4 and enter the same requested prefix.
+
+   Sign in again and check your accounts. In the planner, open Alerts and
+   select Enable on this device if you want browser notifications. Replace
+   old links using Website-links.txt. Use 1 for normal updates. Never use 3
+   for a rename. The original database, logins and admin roles stay in use.
 
 1. UPDATE EXISTING WEBSITE
    Use this when your saved website address is correct. Sign in to the

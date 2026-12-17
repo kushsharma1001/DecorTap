@@ -1,7 +1,10 @@
 // The publisher runs in an isolated temporary home with a simulated Wrangler.
 // No subprocess can invoke Cloudflare or use the actual publishing profile.
 import assert from 'node:assert/strict';
-import {originalName,originalURL,previousName,previousURL,targetName,targetURL,allowedWorkerURL} from './server/site-address.mjs';
+import {address,allowedWorkerURL} from './server/site-address.mjs';
+import {prefix} from './tools/change-address.mjs';
+const originalName='decor-tap-b4eee47759',previousName='wedding',targetName='weddings';
+const [originalURL,previousURL,targetURL]=[originalName,previousName,targetName].map(address);
 import {siteState} from './tools/release.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {spawnSync} from 'node:child_process';
@@ -19,14 +22,17 @@ async function simulation(){
  for(const stream of [process.stdin,process.stdout])Object.defineProperty(stream,'isTTY',{value:true});
  Object.defineProperty(process,'platform',{value:'win32'});
  const choice=process.env.TEST_OPTION;
- const {originalName,previousName,targetName,targetURL}=await import('./server/site-address.mjs');
+ const previousName='wedding',targetName=process.env.TEST_TARGET;
+ const targetURL='https://'+targetName+'.decortap.workers.dev';
+ const answers=JSON.parse(process.env.TEST_ANSWERS);
  const domain=process.env.TEST_ADDRESS==='yes'?'decortap':'test';
  const route=name=>'https://'+name+'.'+domain+'.workers.dev';
- const liveName=()=>fs.existsSync('renamed')?targetName:fs.existsSync('singular')?previousName:read('remote').name;
+ const liveName=()=>fs.existsSync('renamed')?read('renamed'):fs.existsSync('singular')?previousName:read('remote').name;
  if(choice==='4')globalThis.setTimeout=fn=>{queueMicrotask(fn)};
 
  rl.createInterface=()=>({question:q=>{
   if(q.includes('Choose 1, 2'))return choice;
+  if(q.includes('Enter a new prefix'))return answers.shift()??'';
   if(q.includes('Type MOVE'))return mode==='cancel-move'?'':'MOVE';
   if(q.includes('CREATE NEW SITE'))return mode==='cancel'?'':'CREATE NEW SITE';
   if(q.includes('Select the number'))return mode==='cancel-site'?'':mode==='multiple'?'2':'1';
@@ -66,6 +72,7 @@ async function simulation(){
    const bindings=[
     {name:'DB',type:'d1',id:mode==='bad-binding'?other:row.uuid},
     {name:'SITE_WORKER',type:'plain_text',text:version.SITE_WORKER},
+    ...(version.SITE_DATABASE?[{name:'SITE_DATABASE',type:'plain_text',text:mode==='changed-d1-name'?'decor-tap-0000000000':version.SITE_DATABASE}]:[]),
     ...(version.MOVE_TO?[{name:'MOVE_TO',type:'plain_text',text:mode==='bad-target'?'https://example.test':version.MOVE_TO}]:[]),
     {name:'RELEASE_ID',type:'plain_text',text:mode==='wrong-release'?'a'.repeat(24):version.RELEASE_ID}
    ];
@@ -113,8 +120,8 @@ async function simulation(){
   if(mode==='deploy-error')return {status:1};
   if(choice==='4'){
    assert.equal(cfg.name,liveName());assert.equal(cfg.vars.MOVE_TO,targetURL);
-   assert.equal(cfg.vars.MOVE_TO,'https://weddings.decortap.workers.dev');
-   assert.ok(cfg.name===originalName||cfg.name===previousName);
+   assert.equal(cfg.vars.SITE_DATABASE,target.name);
+   assert.notEqual(cfg.name,targetName);
   }else assert.equal(cfg.vars.MOVE_TO,undefined);
   assert.equal(cfg.vars.SITE_WORKER,cfg.name);
   version=cfg.vars;fs.writeFileSync('version',JSON.stringify(version));
@@ -145,7 +152,7 @@ async function simulation(){
    assert.equal(liveName(),version.SITE_WORKER);assert.equal(version.MOVE_TO,targetURL);
    assert.equal(read('.decor-tap-web-publish/deployment.json').url,route(liveName()));
    if(mode==='denied')return Response.json({success:false,errors:[{code:10000}]},{status:403});
-   fs.writeFileSync('renamed','true',{flag:'wx'});
+   fs.writeFileSync('renamed',JSON.stringify(targetName));
    if(mode==='lost-patch')throw Error('Connection lost');
    if(mode==='crash')process.exit(1);
    return Response.json({success:true,result:{id:'a'.repeat(32),name:targetName}});
@@ -165,6 +172,7 @@ async function simulation(){
    else if(version&&mode!=='absent-worker'){
     add(liveName(),mode==='replaced'||mode==='mid-change'&&inventoryReads>1?'9'.repeat(32):'a'.repeat(32));
     if(mode==='duplicate-worker')add(liveName(),'b'.repeat(32));
+    if(mode==='retry-label')add('busy','4'.repeat(32));
     if(mode==='occupied'||mode==='taken-during-confirmation'&&inventoryReads>1||mode==='disabled-conflict'){
      add(targetName,'5'.repeat(32));
      if(mode==='disabled-conflict')workers.at(-1).subdomain.enabled=false;
@@ -195,10 +203,10 @@ try{
  const local=name=>join(dir,name),state=join(profile,'deployment.json');
  for(const file of ['publish.mjs','drizzle','tools','server','dist/network.js','dist/index.html'])cpSync(file,local(file),{recursive:true});
  let moveTest=false;
- function run(mode,calls,pass=false,choice='1'){
+ function run(mode,calls,pass=false,choice='1',target='weddings',answers=[target]){
   writeFileSync(local('trace'),'');
   const p=spawnSync(process.execPath,['--input-type=module','-e','await ('+simulation.toString()+')()'],{
-   cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,HOME:dir,USERPROFILE:dir,TEST_MODE:mode,TEST_OPTION:choice,TEST_ADDRESS:moveTest?'yes':'no',NODE_OPTIONS:''}});
+   cwd:dir,encoding:'utf8',timeout:12000,env:{...process.env,HOME:dir,USERPROFILE:dir,TEST_MODE:mode,TEST_OPTION:choice,TEST_ANSWERS:JSON.stringify(answers),TEST_TARGET:target,TEST_ADDRESS:moveTest?'yes':'no',NODE_OPTIONS:''}});
   const log=p.stdout+p.stderr;
   assert.ok(!log.includes('do-not-log-this-placeholder'));
   for(const label of ['Update Existing Website','Recover Existing Website','Create New Website'])assert.ok(log.includes(label),log);
@@ -331,7 +339,9 @@ try{
  assert.throws(()=>siteState({...moved,databaseName:targetName}));
  assert.throws(()=>siteState({...moved,workerId:undefined}));
  assert.throws(()=>siteState({...moved,url:'https://weddings.other.workers.dev'}));
- run('no-second-move','',false,'4');
+ const duplicate=run('same-name','whoami auth',false,'4');
+ assert.match(duplicate,/already your address/);
+ assert.ok(duplicate.includes('4. Change Website Address'));
  run('update',update,true);
  assert.equal(read('version').MOVE_TO,undefined);
  run('update',update,true);
@@ -393,6 +403,49 @@ try{
   rmSync(local('singular'));
  }
  console.log('Both the original and singular addresses passed, including stages from the previous publisher, interrupted moves and recovery.');
+ const max='a'.repeat(63);
+ for(const item of ['a','0','9-9','x--y',' JAIPUR-2027 ',max])assert.equal(prefix(item),item.toLowerCase().trim());
+ const bad=['a'.repeat(64),'#party','foo.bar','bad name','-a','a-','a_b','https://events.decortap.workers.dev','a/b','a@b','café','K'];
+ for(const item of bad)assert.equal(prefix(item),'');
+ assert.equal(prefix(''),'');
+ const unchanged=readFileSync(state);
+ const badLog=run('cancel-label','whoami auth',false,'4','unused',[...bad,'']);
+ assert.ok(badLog.includes('Enter only the prefix'));assert.deepEqual(readFileSync(state),unchanged);
+ // Start at a real v10 layout, with an active transition marker and no
+ // SITE_DATABASE variable yet. Consecutive renames require no interim updates.
+ write('version',{SITE_WORKER:'wedding',MOVE_TO:targetURL,RELEASE_ID:'8'.repeat(24)});
+ const firstName='jaipur-2027';
+ const freshLog=run('retry-label',finish,true,'4',firstName,['busy','weddings','-bad','JAIPUR-2027']);
+ assert.match(freshLog,/busy is already in use/);assert.match(freshLog,/already your address/);
+ assert.ok(freshLog.includes('To      https://jaipur-2027.decortap.workers.dev'));
+ run('changed-d1-name',preflight,false,'1');
+ run('cancel-move',preflight,false,'4','events',['events','']);
+ const visit=name=>{
+  const cfg=JSON.parse(readFileSync(state));
+  assert.equal(cfg.worker,name);assert.equal(cfg.url,address(name));assert.equal(cfg.workerId,workerId);
+  assert.equal(cfg.db,saved.db);assert.equal(cfg.databaseName??cfg.worker,originalName);
+  assert.equal(read('renamed'),name);
+  assert.equal(readFileSync(local('worker-secret'),'utf8'),saved.pepper);
+  assert.deepEqual(readFileSync(local('data.sqlite')),before);
+  const links=readFileSync(local('Website-links.txt'),'utf8');
+  for(const path of ['/planner','/register'])assert.ok(links.includes(address(name)+path));
+ };
+ visit(firstName);
+ for(const name of ['events',previousName,max,'a',originalName,'party-2']){
+  const prior=read('renamed');
+  const result=run('another-name',finish,true,'4',name);
+  assert.ok(result.includes('From    '+address(prior))&&result.includes('To      '+address(name)));
+  visit(name);
+ }
+ rmSync(state);run('dynamic-recovery',recovery,true,'2');visit('party-2');
+ run('update',update,true);visit('party-2');
+ run('update',update,true);
+ run('crash',ready,false,'4','go');
+ run('resume',twice,true,'4','go');visit('go');
+ run('lost-patch',finish,true,'4','garden-9');visit('garden-9');
+ run('update',update,true);visit('garden-9');
+ rmSync(state);run('recover-updated-dynamic',recovery,true,'2');visit('garden-9');
+ console.log('Dynamic prefixes passed, including invalid and duplicate input, repeated renames, returning to the original name, recovery, updates and restart.');
  console.log('Address change passed. Verified conflicts, refusal, cancellation, lost replies, interrupted rename, stale IDs, both profile types, recovery, updates and an unchanged database.');
  moveTest=false;
  rmSync(local('renamed'));

@@ -1,7 +1,7 @@
 // Cloudflare discovery and identity checks. This module has no create, deploy,
 // SQL or filesystem operations. All calls to the account API are GET requests.
 import {parseJSON,databaseID,d1Name,workerID,workerName,validID,siteState} from './release.mjs';
-import {acceptsMove,isRenamed,matchesAddress} from '../server/site-address.mjs';
+import {acceptsMove,generatedName,accountSite,validLabel} from '../server/site-address.mjs';
 
 const ensure=(v,msg)=>{if(!v)throw Error(msg)};
 function one(rows,test,label){
@@ -50,7 +50,11 @@ export async function listSites(account,run,send=fetch){
   for(const row of rows){
    ensure(workerID(row?.id)&&typeof row.name==='string'&&!ids.has(row.id)&&!names.has(row.name),'Duplicate or invalid Worker details. Please retry.');
    ids.add(row.id);names.add(row.name);
-   if(!workerName(row.name))continue;
+   // Include all valid labels, even disabled routes, when checking availability.
+   if(!workerName(row.name)){
+    if(validLabel(row.name.toLowerCase()))sites.push({account,worker:row.name.toLowerCase(),workerId:row.id,url:''});
+    continue;
+   }
    let url='';
    if(row.subdomain?.enabled===true){
     let address=row.subdomain.url;
@@ -59,7 +63,7 @@ export async function listSites(account,run,send=fetch){
      ensure(typeof domain==='string'&&/^[a-z0-9-]{1,63}$/.test(domain),'Unable to verify the workers.dev address.');
      address='https://'+row.name+'.'+domain+'.workers.dev';
     }
-    ensure(typeof address==='string'&&/^https:\/\/(?:decor-tap-[0-9a-f]{10}|weddings?)\.[a-z0-9-]{1,63}\.workers\.dev\/?$/.test(address)
+    ensure(typeof address==='string'&&/^https:\/\/[a-z0-9-]{1,63}\.[a-z0-9-]{1,63}\.workers\.dev\/?$/.test(address)
      &&address.startsWith('https://'+row.name+'.'),'Unexpected Worker address. Publishing stopped.');
     url=new URL(address).origin;
    }
@@ -111,16 +115,21 @@ export async function inspectSite(site,run,send=fetch){
   ensure(acceptsMove(marker,moveTo,url)&&new URL(url).hostname.split('.')[0]===worker,
    'Unrecognised address change. Publishing stopped.');
  }else ensure(marker===worker,'The Worker identity does not match Decor Tap.');
- ensure(matchesAddress(site),'Unexpected Decor Tap address.');
+ // Old fixed-address releases did not store a separate database marker.
+ const legacy=worker==='wedding'||worker==='weddings';
+ const marked=detail.resources.bindings.some(x=>x?.name==='SITE_DATABASE');
+ const database=marked?binding('SITE_DATABASE','plain_text').text:legacy?'decor-tap-b4eee47759':worker;
+ ensure(generatedName(database)&&(!marked&&database===worker||accountSite(site)),
+  'The Worker has no recognised Decor Tap database identity.');
  const release=binding('RELEASE_ID','plain_text').text;
  ensure(typeof release==='string'&&/^[a-f0-9]{24}$/.test(release),'Unknown Decor Tap release.');
  binding('AUTH_PEPPER','secret_text');
  const db=binding('DB','d1').id;
  ensure(validID(db),'Invalid Worker database binding.');
  const listed=metadata(run,['d1','list','--json']);
- ensure(databaseID(JSON.stringify(listed),d1Name(site))===db,'The Worker binding and D1 database ID do not match. Publishing stopped.');
+ ensure(databaseID(JSON.stringify(listed),database)===db,'The Worker binding and D1 database ID do not match. Publishing stopped.');
  const state=siteState({account,worker,db,url,mode:'existing-only',workerId,
-  databaseName:isRenamed(worker)?d1Name(site):undefined});
+  databaseName:worker!==database?database:undefined});
  let health;
  try{
   const r=await send(url+'/api/ready',{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
@@ -128,12 +137,12 @@ export async function inspectSite(site,run,send=fetch){
  }catch{}
  ensure(health?.service==='decor-tap'&&health.registration===true&&health.release===release,
   'The live Decor Tap site did not pass its health and release checks. Verify the address and try again.');
- return {state,version:id,release,moveTo};
+ return {state,version:id,release,moveTo,marker};
 }
 
 export async function verifyExisting(saved,run,send=fetch){
  const site=matchSite(await listSites(saved.account,run,send),saved);
  const checked=await inspectSite(site,run,send);
- ensure(checked.state.db===saved.db,'The original D1 database ID has changed. Publishing stopped.');
+ ensure(checked.state.db===saved.db&&d1Name(checked.state)===d1Name(saved),'The original D1 database ID has changed. Publishing stopped.');
  return checked;
 }

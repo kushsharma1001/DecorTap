@@ -18,7 +18,7 @@ An update skips database creation, setup SQL, migrations, seed data and role cha
 
 ## 2. Recover Existing Website
 
-Choose **2** if this PC lacks usable publishing settings. When prompted, authorise Wrangler through the browser, choose the original account and select your website from the enabled Decor Tap addresses. Recovery recognises enabled `decor-tap-…` addresses, `wedding.decortap.workers.dev` and `weddings.decortap.workers.dev`.
+Choose **2** if this PC lacks usable publishing settings. When prompted, authorise Wrangler through the browser, choose the original account and select your website from the enabled Decor Tap addresses. Recovery recognises the original generated address and verified Decor Tap sites with any supported prefix under `decortap.workers.dev`.
 
 Open the displayed URL in a **new private browser window**. Check the domain first. Use your existing password and confirm the planner dashboard or customer account is yours. The launcher cannot inspect browser sessions. Type `SIGNED IN` in the terminal only after a successful sign-in. An empty answer cancels. Passwords, browser cookies and Cloudflare tokens should never be pasted into the terminal or shared in chat.
 
@@ -42,17 +42,18 @@ Only initial setup reads the ordered schema files in `drizzle`. It creates the t
 
 ## 4. Change Website Address
 
-This option moves the existing website directly to `weddings.decortap.workers.dev`. It appears when this PC has valid settings for `decor-tap-b4eee47759.decortap.workers.dev` or `wedding.decortap.workers.dev`. If you lost those settings, use option 2 to recover the working site first. Use the same Windows profile and Cloudflare account. Leave the account subdomain `decortap.workers.dev` and the Worker name alone in the dashboard.
+Option 4 stays available for a configured live site under `decortap.workers.dev`. Each change replaces the previous link. You can reuse this publisher. Leave the account subdomain and Worker name unchanged in the dashboard.
 
-1. Allow a quiet period for the switch. The old link will stop working and there is no automatic redirect. Ask customers to submit any plans they want the planner to receive. Save separate notes or screenshots of private drafts and favourites that must stay private. These are stored by the browser under the old address.
-2. Extract the new ZIP into a fresh folder. Open `Publish-Decor-Tap.cmd`, check the saved address and choose **4**. If a different Worker already uses `weddings`, the publisher stops. Leave that Worker intact.
-3. Review the displayed addresses and D1 details. Type `MOVE` and press Enter. Wait for **Address change complete**. You can press Enter at the confirmation prompt to cancel before any app deployment or rename.
-4. Open `weddings.decortap.workers.dev/planner` in a private window. Sign in again, verify your products, enquiries and quotes, and check an existing customer login. For browser push, choose **Alerts → Enable on this device** in your usual browser. Share the updated links from `Website-links.txt` and replace old bookmarks.
-5. Use **1** for future releases and **2** on a new PC, using this publisher or a compatible newer release. Keep the updated `deployment.json` private. There is no need to register again or grant admin again.
+1. Pick a quiet time. **The old address will stop working without a redirect.** Ask customers to submit plans they want to share and keep separate copies of private drafts and favourites. Those are stored in the browser under the old address.
+2. Open `Publish-Decor-Tap.cmd` using the original Windows profile and Cloudflare account. Choose **4**. If the settings are missing, use **2** to reconnect to the working site first.
+3. Type only the prefix. For example, `events` gives `events.decortap.workers.dev` and `jaipur-2027` gives `jaipur-2027.decortap.workers.dev`. Use 1–63 English letters, numbers or hyphens with a letter or number at each end. The publisher converts letters to lowercase. It asks again if the prefix is invalid, unchanged or taken by another Worker in your account.
+4. Check the current URL, new URL and D1 details. Type `MOVE` and press Enter to confirm. An empty answer cancels before deployment. Wait for **Address change complete**.
+5. Open the updated links in `Website-links.txt`. Test the existing planner and customer logins in private windows and check your data. In your usual browser, choose **Alerts → Enable on this device** to resume browser push. Share the new address and update old bookmarks.
+6. Use **1** for ordinary releases, **2** for recovery and **4** for another rename. You can return to an earlier name if it is still available. Keep the updated `deployment.json` private. There is no need to register again or grant admin again.
 
-The publisher verifies the original address, current version, login secret binding and database. It deploys a release that accepts the two exact addresses to the existing Worker. It records the verified Worker ID and asks [Cloudflare to change only that Worker's name](https://developers.cloudflare.com/api/workers/methods/edit/). The [workers.dev address](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) follows the name. The publisher rechecks the Worker ID, D1 name `decor-tap-b4eee47759`, D1 ID and release before saving the new URL. The next normal update accepts only the new address. No D1 setup, migrations, role edits or credential replacements run during this operation.
+Before requesting a [Worker name change](https://developers.cloudflare.com/api/workers/methods/edit/), the publisher checks the current version, login secret binding, Worker ID and original D1 name and ID. It prepares the existing Worker to recognise both exact URLs during the move. Cloudflare changes the [workers.dev address](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) with the name. After verification, the publisher saves the new URL and links. The next normal update accepts only the new address. No database setup, migrations, role changes or credential replacements run during the move.
 
-If the connection drops, keep the settings and reopen the same publisher. If the saved address is still the old one, choose **4** again. It checks which name is live and can finish an interrupted change without repeating a completed rename. If the new address is already saved, verify login there and use **1** for future updates. If settings are missing, recover the active address with **2**. Never use **3** for this move. If the checks keep failing, inspect Workers & Pages and the error before trying again.
+If interrupted, keep the settings and reopen option 4. Enter the same requested prefix. If the rename already succeeded, confirm the matching live address to reconnect without renaming again. If the new address is already saved, use the links and test sign-in. On a new PC, use option 2. Never use option 3 for a rename.
 
 ## Deployment settings
 

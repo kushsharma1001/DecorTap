@@ -11,7 +11,7 @@ Extract the release into a fresh folder and double-click `Publish-Decor-Tap.cmd`
 1. **Update Existing Website** publishes app changes to the saved URL. It checks the existing Worker and D1 binding and skips setup SQL and migrations. Keep your existing admin account.
 2. **Recover Existing Website** reconnects a new PC or replaces missing or damaged settings. Select the original Cloudflare account and website. Confirm a fresh Decor Tap login in a private browser window, then type `SIGNED IN` in the publisher. Recovery saves local settings and exits. Choose option 1 separately when ready to publish.
 3. **Create New Website** starts or resumes the first installation. A new installation requires `CREATE NEW SITE` and sets up a public website with its own empty database.
-4. **Change Website Address** appears when the saved URL is `decor-tap-b4eee47759.decortap.workers.dev` or `wedding.decortap.workers.dev`. To switch to `weddings.decortap.workers.dev`, follow [the one-time move instructions](HOSTING.md#4-change-website-address). Keep the original Cloudflare account and D1 database.
+4. **Change Website Address** lets you choose the part before `.decortap.workers.dev` as often as you need. Enter a prefix such as `events` and verify the full address before typing `MOVE`. The original D1 database stays attached. Read [the address change guide](HOSTING.md#4-change-website-address) before replacing a link already shared with customers.
 
 Your password belongs only on your own site. Recovery requires a working Worker, the original database and the original Cloudflare sign-in secret. It cannot restore deleted data. See [HOSTING.md](HOSTING.md) for checks and troubleshooting.
 
