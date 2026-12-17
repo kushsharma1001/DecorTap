@@ -4,6 +4,16 @@ On Windows 11, open **[WINDOWS-SETUP.html](WINDOWS-SETUP.html)** from the extrac
 
 Use **START-HERE.txt** to publish from your computer. A fresh deployment opens registration with zero accounts and zero admins. No credentials or personal profiles are bundled.
 
+## Publisher options
+
+Extract the release into a fresh folder and double-click `Publish-Decor-Tap.cmd`. Choose the number you need.
+
+1. **Update Existing Website** publishes app changes to the saved URL. It checks the existing Worker and D1 binding and skips setup SQL and migrations. Keep your existing admin account.
+2. **Recover Existing Website** reconnects a new PC or replaces missing or damaged settings. Select the original Cloudflare account and website. Confirm a fresh Decor Tap login in a private browser window, then type `SIGNED IN` in the publisher. Recovery saves local settings and exits. Choose option 1 separately when ready to publish.
+3. **Create New Website** starts or resumes the first installation. A new installation requires `CREATE NEW SITE` and sets up a public website with its own empty database.
+
+Your password belongs only on your own site. Recovery requires a working Worker, the original database and the original Cloudflare sign-in secret. It cannot restore deleted data. See [HOSTING.md](HOSTING.md) for checks and troubleshooting.
+
 ## Admin access
 
 1. Register through the customer form on your published website. Choose a fresh password and save the recovery code privately.
@@ -51,6 +61,7 @@ node test.cjs
 node test-server.mjs
 node test-connected.mjs
 node test-registration.mjs
+node test-publisher.mjs
 ```
 
 These tests exercise the handlers and interface logic in process with SQLite and simulated browser objects. They do not publish, send notifications externally or exercise an actual Cloudflare account.

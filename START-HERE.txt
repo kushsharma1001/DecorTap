@@ -1,17 +1,35 @@
 DECOR TAP    /    PUBLISH YOUR WEBSITE
 
-UPDATING YOUR LIVE SITE ON WINDOWS?
-Use the same Windows profile and Cloudflare account as before. Check for
-%USERPROFILE%\.decor-tap-web-publish\deployment.json before publishing.
-Keep it private. If missing, restore the original file before continuing.
-Extract this ZIP to a fresh folder and run Publish-Decor-Tap.cmd. The
-launcher updates the same site and database using the saved settings.
-You can skip registration and admin setup if already completed.
+On Windows, extract the complete ZIP and open Publish-Decor-Tap.cmd.
+Type a number and press Enter. An empty choice closes the publisher.
 
-WINDOWS 11
+1. UPDATE EXISTING WEBSITE
+   Use this when your saved website address is correct. Sign in to the
+   original Cloudflare account if asked. The app is published on the same
+   URL using the same D1 database. Setup SQL and migrations are skipped.
+   Test your normal sign-in after the update. Skip the setup steps below.
+
+2. RECOVER EXISTING WEBSITE
+   Use this after moving to a new PC or losing deployment.json.
+   Sign in to Cloudflare, select your account and choose the original
+   website by its exact address. In a private browser window, sign in
+   again with your existing Decor Tap account and verify your details.
+   Type SIGNED IN in the publisher only after that succeeds.
+   Recovery saves connection details locally and stops. It does not
+   publish, restore data or reset passwords. Run option 1 separately
+   when you want to publish an update. If a check fails, stop and check
+   the original site. Never give the publisher your password or token.
+
+3. CREATE NEW WEBSITE
+   First installation only. Create a public site and empty database.
+   Use this option again to resume unfinished first-time setup.
+
+Keep %USERPROFILE%\.decor-tap-web-publish\deployment.json private.
+You can transfer it securely to a new PC or recover using option 2.
+
+FIRST PUBLICATION ON WINDOWS 11
 Open WINDOWS-SETUP.html in Edge or Chrome for the full nine-step guide.
 Use Publish-Decor-Tap.cmd for Cloudflare. Start-Decor-Tap.cmd is local only.
-If moving an existing site, restore its private deployment.json first.
 
 1. Create or sign in to your own Cloudflare account at https://dash.cloudflare.com/
    Keep Workers on the Free plan. Open Workers & Pages and complete the
@@ -27,7 +45,8 @@ If moving an existing site, restore its private deployment.json first.
    If you prefer Terminal on Mac, type bash followed by a space, drag
    Publish-Decor-Tap.command into Terminal and press Return.
 
-3. Authorise Cloudflare in your browser and choose your Free account.
+3. Choose 3 and type CREATE NEW SITE when prompted.
+   Authorise Cloudflare in your browser and choose your Free account.
    The launcher creates a website and database. It never asks for a
    Decor Tap password, an admin email or any other profile details.
 

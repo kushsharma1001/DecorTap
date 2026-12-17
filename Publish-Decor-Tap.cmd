@@ -9,20 +9,17 @@ if not exist "publish.mjs" goto incomplete
 if not exist "dist\index.html" goto incomplete
 if not exist "server\api.mjs" goto incomplete
 if not exist "tools\release.mjs" goto incomplete
-if not exist "drizzle\0007_roles.sql" goto incomplete
+if not exist "tools\existing-site.mjs" goto incomplete
 node.exe -e "process.exit(Number(process.versions.node.split('.')[0])>=24?0:1)" >nul 2>&1
 if errorlevel 1 goto runtime
 call npm.cmd --version >nul 2>&1
 if errorlevel 1 goto runtime
 echo    Node.js and npm are ready.
-echo    If you have published before on another computer, first read
-echo    the transfer instructions in WINDOWS-SETUP.html.
 echo.
 node.exe "publish.mjs"
 if errorlevel 1 goto failed
 popd
 echo.
-echo Open Website-links.txt in the extracted folder to find your links.
 pause
 exit /b 0
 
@@ -39,7 +36,7 @@ goto failed
 
 :failed
 echo.
-echo Publication was not verified. Check the message above.
+echo The selected action stopped. Check the message above.
 echo See WINDOWS-SETUP.html for help. Use this same Windows account to retry.
 popd
 pause

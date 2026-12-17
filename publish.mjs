@@ -1,12 +1,13 @@
 // Run from the extracted release on the owner's computer. No tokens are supplied in chat.
 import {spawn,spawnSync} from 'node:child_process';
+import {listSites,inspectSite,verifyExisting} from './tools/existing-site.mjs';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync,chmodSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline/promises';
 import {randomBytes} from 'node:crypto';
-import {databaseID,newRelease,siteState,settings,schema,targets,getURL,verify,strip} from './tools/release.mjs';
+import {databaseID,databaseList,parseJSON,newRelease,siteState,settings,schema,targets,getURL,verify,strip} from './tools/release.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 process.chdir(root);
 process.umask(0o077);
@@ -16,6 +17,11 @@ const wrangler=join(home,'node_modules','wrangler','bin','wrangler.js');
 const secretPath=join(home,'deploy-secrets.json'),dbFile=join(home,'setup.sql');
 const config=join(root,'decor-tap.deploy.json');
 const write=(path,str)=>writeFileSync(path,str,{mode:0o600});
+const temporary=new Set();
+function temporaryFile(path,contents){
+ temporary.add(path);
+ write(path,contents);
+}
 const store=data=>{write(statePath+'.partial',JSON.stringify(data,null,2));renameSync(statePath+'.partial',statePath)};
 const prompt=async label=>{
  const rl=createInterface({input:process.stdin,output:process.stdout});
@@ -24,7 +30,7 @@ const prompt=async label=>{
 function run(args,{interactive=false,quiet=false,allowFailure=false}={}){
  const p=spawnSync(process.execPath,[wrangler,...args],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024,
   stdio:interactive?'inherit':["ignore","pipe","pipe"],
-  env:{...process.env,WRANGLER_SEND_METRICS:'false',NO_COLOR:'1',WRANGLER_LOG:'log'}});
+  env:{...process.env,AUTH_PEPPER:undefined,CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV:'false',WRANGLER_SEND_METRICS:'false',NO_COLOR:'1',WRANGLER_LOG:'log'}});
  const raw=strip(p.stdout||''),errors=strip(p.stderr||'');
  if(!quiet&&!interactive)console.log(raw,errors);
  if(p.status!==0&&!allowFailure){
@@ -34,7 +40,15 @@ function run(args,{interactive=false,quiet=false,allowFailure=false}={}){
  return {ok:p.status===0,raw,errors};
 }
 function install(){
- if(existsSync(wrangler))return;
+ if(existsSync(wrangler)){
+  // Older publishers cached Wrangler. Refresh old releases that predate
+  // the structured auth and required-secret commands used by this publisher.
+  try{
+   const pkg=JSON.parse(readFileSync(join(dirname(wrangler),'..','package.json'),'utf8'));
+   const [major,minor]=pkg.version.split('.').map(Number);
+   if(major===4&&minor>=100)return;
+  }catch{}
+ }
  if(!existsSync(join(home,'package.json')))write(join(home,'package.json'),JSON.stringify({private:true,name:'decor-tap-publisher',version:'1.0.0'}));
  console.log('Preparing the official Cloudflare Wrangler 4 command-line tool…');
  // Prefer the npm CLI included with the Windows Node installer. Pass paths as
@@ -75,56 +89,210 @@ async function selectAccount(saved){
   if(!accounts.some(a=>a.id===saved.account))throw Error('Sign into the original Cloudflare account to update this site.');
   return saved.account;
  }
- console.log('\nSelect your personal Workers Free account. Do not select a paid or company account.');
+ console.log('\nChoose the Cloudflare account that owns your site. For a first publication, select your Workers Free account.');
  accounts.forEach((a,i)=>console.log('  '+(i+1)+'. '+(a.name||'Account')+' · …'+a.id.slice(-6)));
- const i=Number(await prompt('Enter the number of the Free account to use, or press Return to cancel.'));
+ const i=Number(await prompt('Enter the account number, or press Enter to cancel.'));
  if(!Number.isInteger(i)||i<1||i>accounts.length)throw Error('Cancelled before publishing.');
  return accounts[i-1].id;
 }
+const restore='Use option 2 to recover the live site or restore your original private deployment.json.';
+function localProfile(){
+ if(!existsSync(statePath))return {};
+ const raw=readFileSync(statePath,'utf8');
+ try{
+  const saved=siteState(JSON.parse(raw));
+  if(!saved.setup&&(!saved.db||!saved.url))return {raw,invalid:true};
+  return {saved,raw};
+ }catch{return {raw,invalid:true}}
+}
+function saveRecovered(state,profile){
+ const safe=siteState(state);
+ if(safe.mode!=='existing-only'||safe.setup||safe.pepper)throw Error('Invalid recovery result.');
+ const data=JSON.stringify(safe,null,2);
+ if(profile.raw===undefined){
+  writeFileSync(statePath,data,{mode:0o600,flag:'wx'});
+  return;
+ }
+ // A healthy profile must never be replaced. Preserve an unreadable or
+ // incomplete file privately, then replace it only if unchanged.
+ if(profile.saved&&!profile.saved.setup)throw Error('An existing website is already configured. Use option 1.');
+ if(readFileSync(statePath,'utf8')!==profile.raw)throw Error('Your settings changed during recovery. Restart the publisher.');
+ const backup=statePath+'.'+randomBytes(6).toString('hex')+'.bak';
+ writeFileSync(backup,profile.raw,{mode:0o600,flag:'wx'});
+ const tmp=backup+'.pending';
+ try{writeFileSync(tmp,data,{mode:0o600,flag:'wx'});renameSync(tmp,statePath)}
+ finally{rmSync(tmp,{force:true})}
+ console.log('The previous settings were backed up privately in '+home+'.');
+}
+async function recover(account,profile){
+ console.log('\nLooking for existing Decor Tap sites. Recovery does not publish or run setup SQL.');
+ const sites=(await listSites(account,run)).filter(s=>s.url);
+ if(!sites.length)throw Error('No enabled Decor Tap websites were found. Check the original Cloudflare account and workers.dev address. No site was created.');
+ sites.forEach((s,i)=>console.log('  '+(i+1)+'. '+s.url));
+ const answer=await prompt('Select the number of your original website, or press Enter to cancel.');
+ if(!/^[1-9]\d*$/.test(answer)||!sites[Number(answer)-1])throw Error('Recovery cancelled. No settings were changed.');
+ const selected=sites[Number(answer)-1];
+ const checked=await inspectSite(selected,run);
+ const {state}=checked;
+ if(profile.saved&&(state.worker!==profile.saved.worker||state.account!==profile.saved.account||
+    profile.saved.db&&state.db!==profile.saved.db))throw Error('The website differs from your unfinished setup. Original settings kept.');
+ console.log('\nVerified the live Worker and its D1 database '+state.worker+' (ID ending '+state.db.slice(-8)+').');
+ console.log('Check that you recognise this address and your existing account works.');
+ console.log('1. Open a NEW private browser window (Ctrl+Shift+N on Windows).');
+ console.log('2. Go to '+state.url+'/planner');
+ console.log('3. Sign in with your existing planner account and check your dashboard.');
+ console.log('   If you have only a customer account, use '+state.url+' and check My account.');
+ console.log('Enter your password only on your own website. The publisher cannot see your browser session.');
+ if(profile.raw!==undefined)console.log('Your incomplete local settings will be backed up privately before replacement.');
+ const confirmed=await prompt('After a successful fresh sign-in, type SIGNED IN to save settings. Press Enter to cancel.');
+ if(confirmed!=='SIGNED IN')throw Error('Recovery cancelled. No settings were changed.');
+ const again=await verifyExisting(state,run);
+ if(again.version!==checked.version||again.release!==checked.release)throw Error('The live release changed during recovery. Retry option 2.');
+ saveRecovered(state,profile);
+ console.log('\nRecovery complete. Your website is still running its original release.');
+ console.log('Saved local publishing settings in '+statePath+'. The sign-in secret stays on Cloudflare.');
+ console.log('To publish this release, reopen the publisher and choose 1. Update Existing Website.');
+}
+const listDatabases=()=>run(['d1','list','--json'],{quiet:true}).raw;
+function checkBinding(state){
+ const id=databaseID(listDatabases(),state.worker);
+ if(!id||id!==state.db)throw Error('The original D1 database name and ID could not be verified. Publishing stopped. Check your Cloudflare account and deployment.json.');
+}
+function writeConfig(state,release){
+ temporaryFile(config,JSON.stringify(settings(state,release),null,2));
+}
+async function confirmNew(){
+ console.log('This creates a new public website and an empty D1 database on your chosen Cloudflare account.');
+ console.log('Already have a live site? Press Enter to stop. '+restore);
+ const answer=await prompt('For a brand new site and empty database only, type CREATE NEW SITE.');
+ if(answer.trim()!=='CREATE NEW SITE')throw Error('Cancelled. No new site or database was created.');
+}
+function initialSQL(){
+ if(!existsSync(join(root,'drizzle','0008_login_aliases.sql')))throw Error('First-time setup files are missing. Extract the complete ZIP.');
+ return schema(root);
+}
+// An interruption can occur after D1 accepted the setup file but before we
+// saved the next step. Never replay a setup file on a nonempty database.
+function needsInitialSchema(sql){
+ const query="SELECT type, name FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'";
+ const response=parseJSON(run(['d1','execute','DB','--config',config,'--remote','--command',query,'--json'],{quiet:true}).raw);
+ const batch=Array.isArray(response)?response:response?.result;
+ const rows=batch?.[0]?.results;
+ if(!Array.isArray(rows)||batch[0].success===false)throw Error('Cannot verify the interrupted database setup.');
+ if(!rows.length)return true;
+ const objects=new Set(rows.map(r=>r.type+' '+r.name));
+ const expected=Array.from(sql.matchAll(/CREATE (TABLE|INDEX|TRIGGER) IF NOT EXISTS (\w+)/g),m=>m[1].toLowerCase()+' '+m[2]);
+ if(!expected.length||expected.some(k=>!objects.has(k)))throw Error('The database has a partial or different schema. Setup stopped without changing it.');
+ return false;
+}
+// This is the only path that can create a D1 database or import SQL.
+// It is unreachable from a completed installation, including existing v6 sites.
+async function firstPublish(saved,account,release){
+ const sql=initialSQL();
+ let state=saved;
+ if(state&&!state.setup)throw Error('Setup cannot run on a completed website.');
+ const prior=await listSites(account,run);
+ if(prior.some(s=>!state||s.worker===state.worker))throw Error('This account already has a Decor Tap Worker. '+restore);
+ if(!state){
+  const rows=databaseList(listDatabases());
+  if(rows.some(d=>/^decor-tap-[a-f0-9]{10}$/i.test(d.name)))throw Error('This Cloudflare account already has a Decor Tap database. '+restore);
+  state={...newRelease(account),setup:'creating'};
+  writeFileSync(statePath,JSON.stringify(state,null,2),{mode:0o600,flag:'wx'});
+ }
+ let createdNow=false;
+ if(state.setup==='creating'){
+  let id=databaseID(listDatabases(),state.worker);
+  if(!id){
+   run(['d1','create',state.worker,'--location','apac','--no-update-config'],{quiet:true});
+   createdNow=true;
+   for(let n=0;n<4&&!id;n++){
+    if(n)await new Promise(r=>setTimeout(r,2000));
+    id=databaseID(listDatabases(),state.worker);
+   }
+  }
+  if(!id)throw Error('Waiting for Cloudflare to confirm the new D1 ID. Keep the settings and rerun Publish.');
+  state.db=id;
+  state.setup='initializing';
+  store(state);
+ }else checkBinding(state);
+ writeConfig(state,release);
+ if(state.setup==='initializing'){
+  if(createdNow||needsInitialSchema(sql)){
+   temporaryFile(dbFile,sql);
+   run(['d1','execute','DB','--config',config,'--remote','--file',dbFile,'--yes'],{quiet:true});
+  }
+  // Persist completion before deploying the Worker. A deploy retry skips SQL.
+  state.setup='deploying';
+  store(state);
+ }
+ return state;
+}
 async function publish(){
  if(!process.stdin.isTTY||!process.stdout.isTTY)throw Error('Run this from an interactive terminal to keep account details private.');
- console.log('\nDecor Tap  /  Publish to Cloudflare\n');
- console.log('Publishes the sample catalogue on the public web. Customer sign-up is open. No existing enquiries will be uploaded.');
- console.log('Use a Workers Free account only. This launcher never purchases a domain or changes your billing plan.\n');
+ const profile=localProfile(),saved=profile.saved;
+ console.log('\nDecor Tap  /  Cloudflare publisher\n');
+ if(saved?.url)console.log('Saved website   '+saved.url+'\n');
+ else if(profile.invalid)console.log('The saved settings are damaged or incomplete. Choose recovery for a live website.\n');
+ else if(saved?.setup)console.log('First publication unfinished. Choose 3 to resume, or 2 if the site is already live.\n');
+ else console.log('No local website settings found. If you already have a live site, choose 2.\n');
+ console.log('  1. Update Existing Website    Publish app changes using saved settings.');
+ console.log('  2. Recover Existing Website   Reconnect this PC. No deployment.');
+ console.log('  3. Create New Website         First publication or resume initial setup.');
+ const choice=await prompt('\nChoose 1, 2 or 3. Press Enter to exit.');
+ if(!choice){console.log('Closed without changes.');return}
+ if(!['1','2','3'].includes(choice))throw Error('Choose a listed option next time. Nothing changed.');
+ const updating=choice==='1',recovering=choice==='2';
+ if(updating){
+  if(!saved?.url||saved.setup)throw Error('A completed local setup is needed to update. '+restore);
+  console.log('\nAPP UPDATE ONLY   '+saved.url);
+  console.log('Using the original database. Database setup and migrations are disabled.');
+ }else{
+  if(saved?.url)throw Error('This PC already has settings for '+saved.url+'. Choose 1 for an update. Existing settings kept.');
+  if(!recovering){
+   if(profile.invalid||(!saved&&(existsSync(statePath+'.partial')||existsSync(join(root,'Website-links.txt')))))
+    throw Error('Existing or incomplete site settings found. '+restore);
+   if(!saved||saved.setup==='creating')await confirmNew();
+   else console.log('Resuming the first publication of '+saved.worker+'.');
+  }
+ }
  mkdirSync(home,{recursive:true,mode:0o700});
  if(process.platform!=='win32')chmodSync(home,0o700);
- if(!existsSync(join(root,'drizzle','0008_login_aliases.sql')))throw Error('The database update for email usernames is missing. Extract the full ZIP and try again.');
- const saved=existsSync(statePath)?siteState(JSON.parse(readFileSync(statePath,'utf8'))):null;
- if(saved)store(saved);
  install();
  const account=await selectAccount(saved);
  process.env.CLOUDFLARE_ACCOUNT_ID=account;
- const state=saved||newRelease(account);
- if(!saved)store(state);
- console.log('\n1 / 3   Preparing the Decor Tap database…');
- const list=()=>databaseID(run(['d1','list','--json'],{quiet:true}).raw,state.worker);
- let id=list();
- if(!id&&!state.db){
-  const creation=run(['d1','create',state.worker,'--location','apac','--no-update-config'],{quiet:true,allowFailure:true});
-  for(let n=0;n<4&&!id;n++){
-   if(n)await new Promise(r=>setTimeout(r,2000));
-   id=list();
-  }
-  if(!id)console.error(creation.errors.slice(-1000));
- }
- if(!id||state.db&&state.db!==id)throw Error('Unable to verify the original database. No replacement was deployed. Check your Cloudflare account.');
- state.db=id;store(state);
+ if(recovering)return recover(account,profile);
  const release=randomBytes(12).toString('hex');
- write(config,JSON.stringify(settings(state,release),null,2));
- write(dbFile,schema(root));
- run(['d1','execute','DB','--config',config,'--remote','--file',dbFile,'--yes'],{quiet:true});
- console.log('2 / 3   Publishing the catalogue and sign-in service…');
- write(secretPath,JSON.stringify({AUTH_PEPPER:state.pepper}));
- const output=run(['deploy','--config',config,'--secrets-file',secretPath],{allowFailure:true,quiet:true});
- if(!output.ok)console.error((output.raw+' '+output.errors).replaceAll(state.pepper,'[private]').slice(-1800));
- rmSync(secretPath,{force:true});
- let url=getURL(output.raw+' '+output.errors,state.worker)||state.url;
+ let state;
+ const args=['deploy','--config',config,'--no-x-provision'];
+ if(updating){
+  console.log('\n1 / 3   Checking the active Worker, sign-in secret binding and D1 ID (read-only)...');
+  await verifyExisting(saved,run);
+  state=saved;
+  writeConfig(state,release);
+  // Keep the login secret already on the Worker. No secrets file, SQL file
+  // or D1 write command is supplied on an app update.
+ }else{
+  console.log('\n1 / 3   Completing first-time setup...');
+  state=await firstPublish(saved,account,release);
+  temporaryFile(secretPath,JSON.stringify({AUTH_PEPPER:state.pepper}));
+  args.push('--secrets-file',secretPath);
+ }
+ console.log('2 / 3   Publishing the app...');
+ const output=run(args,{allowFailure:true,quiet:true});
+ if(!output.ok)console.error('Cloudflare did not confirm deployment. Check Worker permissions, required secrets and the Cloudflare dashboard.');
+ if(!updating)rmSync(secretPath,{force:true});
+ const url=getURL(output.raw+' '+output.errors,state.worker)||state.url;
  if(!output.ok||!url){
-  console.log('If Cloudflare asks for your free workers.dev subdomain, set it in Workers & Pages in your dashboard. Then reopen Publish to resume.');
+  console.log('Check your Workers & Pages dashboard and workers.dev address. Keep the original site settings.');
   throw Error('Publication is unconfirmed. A website address has not been verified.');
  }
- state.url=url;store(state);
- console.log('3 / 3   Checking the live site, database and access controls…');
+ if(updating&&url!==saved.url)throw Error('Cloudflare reported a different site address. The original deployment.json was kept. Check Workers & Pages.');
+ if(!updating){
+  delete state.setup;
+  state.url=url;
+  store(state);
+ }
+ console.log('3 / 3   Checking the published website (read-only)...');
  let good=false;
  for(let n=0;n<10&&!good;n++){
   if(n)await new Promise(r=>setTimeout(r,3500));
@@ -135,11 +303,16 @@ async function publish(){
  const links=['Decor Tap','','Customer sign-up   '+url+'/register','Customer sign-in   '+url,
   'Planner sign-in    '+url+'/planner','','D1 database        '+state.worker,''].join(process.platform==='win32'?'\r\n':'\n');
  write(join(root,'Website-links.txt'),links);
- const guide=process.platform==='win32'?'step 8 in WINDOWS-SETUP.html':'ADMIN.md';
- console.log('\nD1 database   '+state.worker+'\nRegister as a customer, then follow '+guide+' to grant your account admin access in D1.');
+ if(updating){
+  console.log('\nApp update complete. No database changes were made by the publisher.');
+ }else{
+  const guide=process.platform==='win32'?'step 8 in WINDOWS-SETUP.html':'ADMIN.md';
+  console.log('\nD1 database   '+state.worker+'\nRegister as a customer, then follow '+guide+' to grant your account admin access in D1.');
+ }
  console.log('Website-links.txt contains the public links. Keep your private site settings in '+home+'.');
+ if(updating)console.log('Check your existing sign-in in a new private browser window.');
  const openBrowser=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':null;
- if(openBrowser)spawn(openBrowser,[url+'/register'],{stdio:'ignore',detached:true}).on('error',()=>{}).unref();
+ if(openBrowser)spawn(openBrowser,[url+(updating?'':'/register')],{stdio:'ignore',detached:true}).on('error',()=>{}).unref();
 }
 try{await publish()}catch(e){console.error('\n'+e.message);process.exitCode=1}
-finally{for(const name of [dbFile,secretPath,config])rmSync(name,{force:true})}
+finally{for(const name of temporary)rmSync(name,{force:true})}

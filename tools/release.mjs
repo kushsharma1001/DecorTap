@@ -1,23 +1,46 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
-// Only site identifiers and a random service secret persist between deployments.
+// A new installation needs a fresh secret. A recovered one only stores identifiers.
 export function newRelease(account){
  return {account,worker:'decor-tap-'+randomBytes(5).toString('hex'),pepper:randomBytes(32).toString('base64url')};
 }
-export function siteState({account,worker,pepper,db,url}){
- if(!/^[0-9a-f]{32}$/i.test(account)||!/^decor-tap-[0-9a-f]{10}$/.test(worker)||!/^[A-Za-z0-9_-]{43}$/.test(pepper))throw Error('Invalid deployment configuration. Restore your original site settings.');
- if(url&&getURL(url,worker)!==url)throw Error('Invalid saved site URL.');
- return {account,worker,pepper,db,url};
+export const validID=value=>typeof value==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
+export const workerName=name=>typeof name==='string'&&/^decor-tap-[a-f0-9]{10}$/.test(name);
+export const workerID=id=>typeof id==='string'&&(/^[a-f0-9]{32}$/i.test(id)||validID(id));
+export function siteState({account,worker,pepper,db,url,setup,mode,workerId}){
+ if(typeof account!=='string'||!/^[0-9a-f]{32}$/i.test(account)||!workerName(worker))throw Error('Invalid deployment configuration.');
+ if(db!==undefined&&!validID(db))throw Error('Invalid saved D1 ID. Restore your original deployment.json.');
+ if(url!==undefined&&(typeof url!=='string'||!url||getURL(url,worker)!==url))throw Error('Invalid saved site URL.');
+ // The recovered format can only ever be used for updates. It is never
+ // accepted by the first-publication path and contains no private key.
+ if(mode!==undefined){
+  if(mode!=='existing-only'||!workerID(workerId)||!db||!url||setup!==undefined||pepper!==undefined)
+   throw Error('Invalid recovered configuration.');
+  return {account,worker,db,url,mode,workerId};
+ }
+ if(workerId!==undefined||typeof pepper!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(pepper))
+  throw Error('Invalid deployment configuration.');
+ const state={account,worker,pepper,db,url};
+ // Only this publisher can mark a brand new installation as unfinished.
+ // A legacy file without an identifier is never treated as a new installation.
+ if(setup!==undefined){
+  if(url!==undefined||!['creating','initializing','deploying'].includes(setup)||
+     (setup==='creating')!==(db===undefined))throw Error('Inconsistent first-publish settings. Restore the original deployment.json.');
+  state.setup=setup;
+ }
+ return state;
 }
 export function settings(state,id){
+ if(!validID(state.db))throw Error('A verified D1 database ID is required.');
  return {
   name:state.worker,main:'server/api.mjs',compatibility_date:'2026-04-01',
   compatibility_flags:['nodejs_compat'],workers_dev:true,preview_urls:false,
   account_id:state.account,
   assets:{directory:'./dist',run_worker_first:['/api/*'],not_found_handling:'single-page-application'},
   vars:{SITE_WORKER:state.worker,RELEASE_ID:id},
-  d1_databases:[{binding:'DB',database_name:state.worker,database_id:state.db,migrations_dir:'drizzle'}],
+  secrets:{required:['AUTH_PEPPER']},
+  d1_databases:[{binding:'DB',database_name:state.worker,database_id:state.db}],
   triggers:{crons:['*/5 * * * *']}
  };
 }
@@ -41,11 +64,17 @@ export function targets(raw){
  const rows=data.accounts||data.result?.accounts||data.user?.accounts||[];
  return (Array.isArray(rows)?rows:Object.entries(rows).map(([id,name])=>({id,name}))).map(a=>({id:a.id||a.account_id||a.accountId,name:a.name||a.account_name||a.accountName})).filter(a=>/^[a-f0-9]{32}$/i.test(a.id));
 }
-export function databaseID(raw,worker){
+export function databaseList(raw){
  const data=parseJSON(raw);
- const row=(Array.isArray(data)?data:data.result||[]).find(d=>d.name===worker);
- const id=row?.uuid||row?.id;
- if(id&&!/^[\da-f-]{36}$/i.test(id))throw Error('Unexpected database ID.');
+ const rows=Array.isArray(data)?data:data?.result;
+ if(!Array.isArray(rows)||rows.some(d=>!d||typeof d.name!=='string'||!d.name))throw Error('Unable to verify the Cloudflare database list.');
+ return rows;
+}
+export function databaseID(raw,worker){
+ const rows=databaseList(raw).filter(d=>d.name===worker);
+ if(!rows.length)return;
+ const id=rows[0].uuid||rows[0].id;
+ if(rows.length!==1||!validID(id))throw Error('Unexpected or ambiguous database ID.');
  return id;
 }
 export function getURL(log,worker){

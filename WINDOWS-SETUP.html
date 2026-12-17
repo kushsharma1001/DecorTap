@@ -53,16 +53,25 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 #feedback[data-error=true]{color:#942f26}
 @media(max-width:780px){.wrap{padding-inline:20px}.grid{display:block}aside{position:static;padding-bottom:0}nav{display:none}header .wrap{padding-block:32px}header{background-color:#164533;background-image:linear-gradient(90deg,#0f312cf2,#0d3028ba),url(dist/assets/lake.webp)}h2{font-size:1.9rem}.helper{padding:13px}#verify{min-height:250px}}
 @media print{aside,.check,button,progress{display:none}.grid{display:block}header{background:none}header,header p,.tag{color:black}section{break-inside:avoid}body{font-size:11pt}}
+.modes{padding:26px 0 18px;border-bottom:1px solid var(--rule)}
+.mode{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;margin:14px 0;padding:17px 18px;background:#fff;border:1px solid var(--rule);border-radius:14px}
+.mode b{align-self:start;text-align:center;background:var(--green);color:white;border-radius:50%;line-height:34px}
+.mode h3{font-size:1.12rem;margin:0;color:var(--green)}
+.mode p:last-child{margin-bottom:0}
+.mode:first-of-type{background:var(--pale)}
+.mode code,.mode kbd{background:#f5f7f3;border:1px solid #d6dfd6}
+@media(max-width:480px){.mode{gap:10px;padding:14px 12px;grid-template-columns:27px minmax(0,1fr)}.mode b{line-height:27px}.mode h3{font-size:1rem}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
 <div class="tag">Windows 11 &nbsp; / &nbsp; Cloudflare Workers Free</div>
 <h1>Publish Decor Tap</h1>
-<p>Go from a downloaded ZIP to a public site in nine steps. The launcher creates your central database. You choose who can manage the site.</p>
+<p>Choose how to publish from this PC. If your website is already live, use option 1 or 2. The nine setup steps are for a new website.</p>
 </div></header>
 <div class="wrap grid">
 <aside>
+<a href="#options">Publisher options</a><br><small>New website checklist</small><br>
 <strong id="count">0 of 9 complete</strong>
 <progress id="bar" value="0" max="9" aria-labelledby="count"></progress>
 <nav aria-label="Publishing steps">
@@ -79,15 +88,30 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 <small>This local guide keeps your checklist and account ID only while the page is open. It cannot publish or run SQL for you.</small>
 </aside>
 <main>
+<div class="modes" id="options">
+<h2>Which option should I use?</h2>
+<p>Extract the latest ZIP into a fresh folder. Double-click <strong>Publish-Decor-Tap.cmd</strong>, type the number you need and press <kbd>Enter</kbd>. Use the original Cloudflare account for an existing website. On a new PC, first install <a href="#run">Node.js and npm</a>.</p>
+<article class="mode"><b>1</b><div><h3>Update Existing Website</h3>
+<p>Choose this for a normal release when you see your correct saved website address. The publisher checks Cloudflare and updates the application on that URL. It skips database creation, setup SQL, migrations and admin changes.</p>
+<p>Wait for <strong>App update complete</strong>. Refresh the site with <kbd>Ctrl + F5</kbd> and test your existing login. You can skip the first-time checklist.</p></div></article>
+<article class="mode"><b>2</b><div><h3>Recover Existing Website</h3>
+<p>Choose this on a new PC or if your private settings are missing or damaged. Recovery reconnects this PC to a working site. It leaves the live release in place.</p>
+<ol>
+<li>Sign in to Cloudflare in the browser if prompted. Select the original account and the number next to your exact <code>workers.dev</code> address.</li>
+<li>Wait for the checks. Open a new InPrivate window with <kbd>Ctrl + Shift + N</kbd>. Visit the displayed address and sign in with your existing planner account. Check the dashboard. A customer can use the main sign-in page and check My account.</li>
+<li>Only after a successful fresh sign-in, return to Command Prompt and type <code>SIGNED IN</code>. Press <kbd>Enter</kbd>. This confirms your own browser check. Never type a password or token into the publisher.</li>
+<li>Wait for <strong>Recovery complete</strong>. Your PC now has settings for this site. To publish a new release later, reopen the launcher and choose <strong>1</strong>.</li>
+</ol>
+<p>Stop if the address is unfamiliar or your login fails. Avoid creating a replacement site. Recovery needs the original Worker, database and working sign-in secret.</p></div></article>
+<article class="mode"><b>3</b><div><h3>Create New Website</h3>
+<p>Choose this only for first-time setup or to resume an unfinished installation. A fresh setup asks for <code>CREATE NEW SITE</code>, then creates a public site and an empty D1 database. Follow the nine steps below.</p></div></article>
+<details><summary>Where are my publishing settings?</summary>
+<p>Press <kbd>Win + R</kbd> and enter <code>%USERPROFILE%\.decor-tap-web-publish</code>. Keep <code>deployment.json</code> and any backup private. To move computers, securely transfer the original file or use option 2. Never delete a working file to test recovery.</p>
+<p>The publisher keeps valid settings in place. If it detects a damaged file during recovery, it saves a private backup before replacing it. A recovered file contains site identifiers. Your original sign-in secret stays on the Worker.</p></details>
+</div>
 <section id="plan">
 <h2>1. Check the free plan</h2>
 <p>Use Windows 11 with internet access and an account on <a href="https://developers.cloudflare.com/workers/platform/pricing/" target="_blank" rel="noopener">Workers Free</a>. Cloudflare provides a public <code>workers.dev</code> address and a <a href="https://developers.cloudflare.com/d1/platform/pricing/" target="_blank" rel="noopener">D1 database</a> within free usage limits. You can start without buying a domain. The launcher cannot confirm your billing plan.</p>
-<details><summary>Updating the live site from this PC?</summary>
-<p>Use the same Windows sign-in and Cloudflare account. Press <kbd>Win + R</kbd>, enter <code>%USERPROFILE%\.decor-tap-web-publish</code> and check that <code>deployment.json</code> is there. Keep it private. If it is missing, restore the original settings before publishing.</p>
-<p>Extract this ZIP into a fresh folder and double-click <strong>Publish-Decor-Tap.cmd</strong>. If the launcher asks you to pick an account number for a new site, press Enter to cancel and check the saved settings. Once publishing succeeds, open the original sign-up link in an InPrivate window. Your accounts, admin role and database carry over automatically.</p></details>
-<details><summary>Already published from a Mac or another PC?</summary>
-<p>To keep the same site and customers, transfer the original private <code>deployment.json</code> securely before running Publish. On a Mac it is in <code>~/.decor-tap-web-publish/</code>. On Windows, press <kbd>Win + R</kbd>, type <code>%USERPROFILE%</code> and open or create the folder <code>.decor-tap-web-publish</code>. Place the file there. Back up any existing configuration first.</p>
-<p>Use the same Cloudflare account. Without the original deployment settings the publisher creates a separate site. Never share this file with customers or upload it to chat.</p></details>
 </section>
 <section id="extract">
 <h2>2. Extract all files</h2>
@@ -103,6 +127,7 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 <ol>
 <li>Install the <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js Windows Installer (.msi)</a> for version 24 LTS or a newer LTS. Use the default options, including npm and PATH. If already installed, skip this step.</li>
 <li>Open the extracted folder and double-click <strong>Publish-Decor-Tap.cmd</strong>. Keep the Command Prompt window open. It checks Node.js and npm and installs Cloudflare Wrangler when needed.</li>
+<li>For a <strong>brand new site only</strong>, select <strong>3. Create New Website</strong>, type <code>CREATE NEW SITE</code> when prompted and press <kbd>Enter</kbd>.</li>
 </ol>
 <div class="info"><strong>Use Publish for the public website.</strong> Start-Decor-Tap.cmd runs a separate local test. Uploading the ZIP or only the dist folder to a static website leaves out the login service and database.</div>
 <details><summary>Window closes or a tool is missing?</summary>
@@ -111,7 +136,7 @@ h3{font-size:1.06rem;margin:20px 0 5px}
 <section id="allow">
 <h2>5. Authorise the deployment</h2>
 <p>When the browser opens, sign in and authorise Wrangler for your Cloudflare account. Return to Command Prompt. If a list appears, type the number next to your Free account and press <kbd>Enter</kbd>.</p>
-<p>Watch for the database setup, deployment and verification stages. A successful run displays <strong>Your website is live.</strong> The launcher does not require a Decor Tap password.</p>
+<p>Watch for the database setup, deployment and verification stages. The publisher stops if it finds an existing Decor Tap Worker or database during a fresh installation. A successful run displays <strong>Your website is live.</strong> The launcher does not require a Decor Tap password.</p>
 <details><summary>Publication could not be verified?</summary><p>Check Workers &amp; Pages for the Worker and its enabled workers.dev address. Check for an account setup prompt or a Cloudflare Access login requirement on the public URL. Keep the existing D1 database and deployment settings. After correcting the issue, rerun Publish from the same Windows account.</p></details>
 </section>
 <section id="links">
