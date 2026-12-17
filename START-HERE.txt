@@ -1,0 +1,38 @@
+DECOR TAP    /    PUBLISH YOUR WEBSITE
+
+1. Create or sign in to your own Cloudflare account at https://dash.cloudflare.com/
+   Keep Workers on the Free plan. Open Workers & Pages and complete the
+   free workers.dev address setup if Cloudflare asks. You can use this
+   address without buying a domain.
+
+2. Extract the whole ZIP to your own computer.
+
+   Mac       Open Publish-Decor-Tap.command
+   Windows   Install Node.js 24 or newer, then open Publish-Decor-Tap.cmd
+   Linux     With Node.js 24 or newer, run node publish.mjs in this folder
+
+   If you prefer Terminal on Mac, type bash followed by a space, drag
+   Publish-Decor-Tap.command into Terminal and press Return.
+
+3. Authorise Cloudflare in your browser and choose your Free account.
+   The launcher creates a website and database. It never asks for a
+   Decor Tap password, an admin email or any other profile details.
+
+4. Wait for "Your website is live." Open the customer sign-up link and
+   register with a fresh password. Keep your recovery code private.
+   Every new account starts as a customer, including the first one.
+
+5. Open My account and then Account settings. Choose Copy ID.
+   Follow ADMIN.md to promote your account directly in the D1 console.
+   Sign in again with your usual email or username and password.
+   Share the customer link from Website-links.txt.
+
+START runs a separate local test site. PUBLISH creates the public site.
+Your local accounts, roles and customer data stay on this computer.
+Your computer can be turned off after a successful public launch.
+
+The launcher needs internet access. It uses Cloudflare Wrangler 4 from
+npm and downloads a private copy of Node.js 24 on Mac if necessary.
+It never purchases a service. Free plans have usage limits.
+
+See README.md for day-to-day use and HOSTING.md for maintenance.

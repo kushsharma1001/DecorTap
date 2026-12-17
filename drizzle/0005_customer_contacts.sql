@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS customer_contacts (
+ account_id TEXT PRIMARY KEY REFERENCES self_profiles(account_id) ON DELETE CASCADE,
+ email TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(email) BETWEEN 5 AND 160),
+ phone TEXT NOT NULL CHECK(length(phone) BETWEEN 7 AND 16)
+);

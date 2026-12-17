@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcfbf7">
+  <meta name="description" content="Find décor for weddings, birthdays and anniversaries. Customise each item and share your plan.">
+  <title>Decor Tap — Event décor planner</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Crect width='50' height='50' rx='12' fill='%23183e33'/%3E%3Cg fill='none' stroke='%23ffedd1' stroke-width='2'%3E%3Cpath d='M25 39Q10 27 25 9Q40 27 25 39ZM25 39Q7 39 6 19Q22 21 25 39Q43 39 44 19Q28 21 25 39Z'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="planner.css">
+</head>
+<body class="connecting">
+  <a class="skip" href="#explore">Skip to décor</a>
+  <header class="mast">
+    <div class="wrap bar">
+      <a class="brand" href="#home" aria-label="Decor Tap home">
+        <svg viewBox="0 0 58 50" width="48" height="44" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+          <path d="M29 40C17 30 17 17 29 3c12 14 12 27 0 37Zm0 0C14 37 8 28 10 11c12 4 19 14 19 29Zm0 0c15-3 21-12 19-29-12 4-19 14-19 29Z"/>
+          <path d="M29 40C14 43 6 37 2 21c13 1 22 7 27 19Zm0 0c15 3 23-3 27-19-13 1-22 7-27 19Z"/>
+          <path d="M29 40c-4 6-13 7-19 4m19-4c4 6 13 7 19 4" stroke-linecap="round"/>
+        </svg>
+        <span>Decor Tap</span>
+      </a>
+      <nav aria-label="Choose your occasion" id="navigation"></nav>
+      <div class="userActions">
+        <button type="button" class="saved-link" data-act="saved" aria-label="Saved ideas"><span data-icon="heart"></span><span class="saved-word">Saved</span><span id="savedNum"></span></button>
+        <button type="button" class="btn primary header-plan" data-act="plan"><span data-icon="plan"></span>My plan<span id="planNum"></span></button>
+        
+      </div>
+    </div>
+  </header>
+  <main id="shop">
+    <section class="hero" id="home" aria-labelledby="headline">
+      <img class="scenery" src="assets/lake.webp" loading="lazy" width="2021" height="778" alt="A pink floral mandap overlooking a lake at sunset">
+      <div class="wrap hero-body">
+        <div class="hero-copy">
+          <h1 id="headline">Wedding décor</h1>
+          <p id="subline">Choose your décor and personalise it for each function.</p>
+          <button type="button" class="btn light" data-act="plan">Start planning</button>
+        </div>
+        <button type="button" id="heroView" class="view-photo" data-act="look" data-id="blush"><span data-icon="focus"></span>View this look</button>
+      </div>
+    </section>
+    <section class="wrap explore" id="explore" aria-labelledby="galleryTitle">
+      <h2 id="galleryTitle" class="sr">Décor catalogue</h2>
+      <aside class="sidebar">
+        <div class="sidehead"><h3>Categories</h3><button type="button" class="text-action" data-act="resetCats" id="resetCats" hidden>Clear</button></div>
+        <div id="categories" class="categories" role="group" aria-label="Product categories"></div>
+        <a href="#how" class="asideLink">How it works</a>
+      </aside>
+      <div class="results">
+        <div class="tools">
+          <div class="seg" role="group" aria-label="Catalogue view">
+            <button type="button" data-act="products" aria-pressed="true">Products</button>
+            <button type="button" data-act="bundles" aria-pressed="false">Collections</button>
+          </div>
+          <div class="discovery">
+            <label class="searchbox"><span data-icon="search"></span><input type="search" aria-label="Search décor" id="search" autocomplete="off" maxlength="75" placeholder="Search décor"></label>
+            <label class="selectbox"><select id="functionFilter" aria-label="Filter by function"></select><span data-icon="down"></span></label>
+            <button class="btn outline small" type="button" id="filterButton" aria-label="Filters" data-act="filters"><span data-icon="filter"></span><span class="filterLabel">Filters</span><span id="filterNum"></span></button>
+          </div>
+        </div>
+        <div class="filterTags" id="tags"></div>
+        <p class="sr" id="resultCount" role="status"></p>
+        <div class="collection" id="grid"></div>
+        <div class="more" id="more"></div>
+        <p class="sample-note">Design concepts and sample prices in INR. Your planner will confirm the final quote.</p>
+      </div>
+    </section>
+    <section class="how" id="how" aria-labelledby="howTitle">
+      <div class="wrap">
+        <h2 id="howTitle">How it works</h2>
+        <div class="steps">
+          <article><span data-icon="heart"></span><h3>Save your favourites</h3><p>Use the heart on any look to keep ideas together while you browse.</p></article>
+          <article><span data-icon="edit"></span><h3>Make it yours</h3><p>Select a product or collection, choose a function and add quantities, colours and any special requests.</p></article>
+          <article><span data-icon="share"></span><h3>Share your plan</h3><p>Choose which events to include. Review quantities, costs and photos before sharing your plan.</p></article>
+        </div>
+        <button class="btn primary" data-act="plan" type="button">Start planning</button>
+      </div>
+    </section>
+    <section class="wrap faq" id="faqs" aria-labelledby="faqTitle">
+      <h2 id="faqTitle">Frequently asked questions</h2>
+      <div class="questions">
+        <details><summary>Can I plan more than one function?</summary><p>Yes. Add each function to My plan. You can choose different colours, venues, guest counts and décor for each one, then share events separately or together.</p></details>
+        <details><summary>What if I have my own décor idea?</summary><p>Choose “Custom request” in My plan. Describe your idea and attach a photo or reference link. You can also customise any product in the catalogue.</p></details>
+        <details id="accountHelp"><summary>Do I need an account?</summary><p>No account is needed to browse or plan. Your draft stays in this browser when local storage is available. Your contact details and selections go to the planner only when you submit or share your brief.</p></details>
+        <details><summary>Does creating a plan confirm a booking?</summary><p>No. The images illustrate design concepts and all prices are examples. Share your brief with a planner to confirm availability, materials, prices and booking terms.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap"><a href="#home" class="foot-brand">Decor Tap</a><span>Event décor planner</span><a href="#explore">Explore décor</a><button type="button" data-act="clear">Clear drafts</button></div></footer>
+  <dialog id="panel" aria-labelledby="panel-title"><div id="content"></div></dialog>
+  <div id="notifications" class="toast" role="status" aria-live="polite"></div>
+  <div id="printable"></div>
+  <noscript>Please enable JavaScript to explore and customise décor in Decor Tap.</noscript>
+  <script src="catalogue.js"></script>
+  <script src="app.js"></script>
+  <script src="bridge.js"></script>
+  <script src="planner.js"></script>
+  <script src="customer.js"></script>
+  <script src="network.js"></script>
+</body>
+</html>
