@@ -37,10 +37,15 @@ function install(){
  if(existsSync(wrangler))return;
  if(!existsSync(join(home,'package.json')))write(join(home,'package.json'),JSON.stringify({private:true,name:'decor-tap-publisher',version:'1.0.0'}));
  console.log('Preparing the official Cloudflare Wrangler 4 command-line tool…');
- const cmd=process.platform==='win32'?'npm.cmd':'npm';
- const p=spawnSync(cmd,['install','--no-audit','--no-fund','--no-save','wrangler@4'],{
-  cwd:home,stdio:'inherit',shell:process.platform==='win32',env:{...process.env,npm_config_update_notifier:'false'}
- });
+ // Prefer the npm CLI included with the Windows Node installer. Pass paths as
+ // individual arguments so spaces in the Windows profile do not need quoting.
+ const win=process.platform==='win32';
+ const npmCli=join(dirname(process.execPath),'node_modules','npm','bin','npm-cli.js');
+ const args=['install','--no-audit','--no-fund','--no-save','wrangler@4'];
+ const options={cwd:home,stdio:'inherit',env:{...process.env,npm_config_update_notifier:'false'}};
+ const p=win&&existsSync(npmCli)?spawnSync(process.execPath,[npmCli,...args],options):
+  win?spawnSync(process.env.ComSpec||'cmd.exe',['/d','/c','npm.cmd',...args],options):
+  spawnSync('npm',args,options);
  if(p.status!==0||!existsSync(wrangler))throw Error('Could not install Wrangler. Check the internet connection and Node.js 24 installation.');
 }
 function accountList(result){
@@ -126,11 +131,14 @@ async function publish(){
  }
  if(!good)throw Error('Could not verify '+url+' yet. Reopen Publish after Cloudflare finishes activating your address.');
  console.log('\nYour website is live.\n\nCustomer sign-up   '+url+'/register\nCustomer sign-in   '+url+'\nPlanner sign-in    '+url+'/planner');
- const links='Decor Tap\n\nCustomer sign-up  '+url+'/register\nCustomer sign-in  '+url+'\nPlanner sign-in   '+url+'/planner\n';
+ const links=['Decor Tap','','Customer sign-up   '+url+'/register','Customer sign-in   '+url,
+  'Planner sign-in    '+url+'/planner','','D1 database        '+state.worker,''].join(process.platform==='win32'?'\r\n':'\n');
  write(join(root,'Website-links.txt'),links);
- console.log('\nD1 database   '+state.worker+'\nRegister as a customer, then follow ADMIN.md to grant your account admin access in D1.');
+ const guide=process.platform==='win32'?'step 8 in WINDOWS-SETUP.html':'ADMIN.md';
+ console.log('\nD1 database   '+state.worker+'\nRegister as a customer, then follow '+guide+' to grant your account admin access in D1.');
  console.log('Website-links.txt contains the public links. Keep your private site settings in '+home+'.');
- if(process.platform==='darwin')spawn('open',[url+'/register'],{stdio:'ignore'}).on('error',()=>{}).unref();
+ const openBrowser=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':null;
+ if(openBrowser)spawn(openBrowser,[url+'/register'],{stdio:'ignore',detached:true}).on('error',()=>{}).unref();
 }
 try{await publish()}catch(e){console.error('\n'+e.message);process.exitCode=1}
 finally{for(const name of [dbFile,secretPath,config])rmSync(name,{force:true})}

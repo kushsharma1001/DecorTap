@@ -44,4 +44,6 @@ RETURNING role;
 
 ## Test on one computer
 
-The Start launcher uses `~/.decor-tap-web/planner.sqlite3` in your home directory. Run the same SQL against that file with a SQLite client using the ID from the local website. Roles and IDs are separate for local testing and the live site.
+On Windows 11, open `Start-Decor-Tap.cmd` to run locally. The SQLite file is `%USERPROFILE%\.decor-tap-web\planner.sqlite3`.
+
+On macOS or Linux, the Start launcher uses `~/.decor-tap-web/planner.sqlite3` in your home directory. Run the same SQL against that file with a SQLite client using the ID from the local website. Roles and IDs are separate for local testing and the live site.

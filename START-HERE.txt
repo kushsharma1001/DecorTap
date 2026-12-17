@@ -1,5 +1,10 @@
 DECOR TAP    /    PUBLISH YOUR WEBSITE
 
+WINDOWS 11
+Open WINDOWS-SETUP.html in Edge or Chrome for the full nine-step guide.
+Use Publish-Decor-Tap.cmd for Cloudflare. Start-Decor-Tap.cmd is local only.
+If moving an existing site, restore its private deployment.json first.
+
 1. Create or sign in to your own Cloudflare account at https://dash.cloudflare.com/
    Keep Workers on the Free plan. Open Workers & Pages and complete the
    free workers.dev address setup if Cloudflare asks. You can use this

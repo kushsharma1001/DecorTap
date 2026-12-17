@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self' file:; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Publish Decor Tap on Windows 11</title>
+<style>
+@font-face{font-family:DM;src:url(dist/assets/DMSans_400Regular.woff)}
+@font-face{font-family:DM;src:url(dist/assets/DMSans_700Bold.woff);font-weight:700}
+@font-face{font-family:Cormorant;src:url(dist/assets/CormorantGaramond_700Bold.woff);font-weight:700}
+:root{--ink:#18362e;--green:#174b38;--muted:#496159;--rule:#d7dfd9;--pale:#edf3ee;--gold:#f4d39f}
+*{box-sizing:border-box}
+body{margin:0;background:#fcfbf7;color:var(--ink);font:16px/1.65 DM,"Segoe UI",sans-serif}
+header{background:linear-gradient(90deg,#0d3028 5%,#10372fef 36%,#12382f40 91%),url(dist/assets/lake.webp) center 49%/cover #173d34;color:white}
+.wrap{max-width:1090px;margin:auto;padding:0 32px}
+header .wrap{padding-block:46px}
+header p{max-width:505px;margin:0;color:#f5f7f2;font-size:1.05rem}
+.tag{font-weight:700;letter-spacing:.16em;font-size:.8rem;text-transform:uppercase;color:var(--gold)}
+h1,h2{font:700 clamp(2.9rem,6vw,4.4rem)/1.06 Cormorant,Georgia,serif;margin:11px 0 15px;letter-spacing:-.025em}
+h2{font-size:2.17rem;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:218px minmax(0,1fr);gap:52px;padding-block:18px 48px}
+aside{align-self:start;position:sticky;top:12px;padding:20px 0}
+nav{display:grid;margin-block:14px}
+nav a{padding:6px 5px;text-decoration:none;color:var(--muted);font-size:.95rem}
+nav a:hover{background:var(--pale)}
+nav a b{display:inline-block;color:#68786e;font-size:.88rem;width:30px}
+progress{display:block;width:100%;height:10px;accent-color:var(--green);margin-top:10px}
+section{border-bottom:1px solid var(--rule);padding:26px 0 25px;scroll-margin-top:8px}
+p{margin:7px 0 12px}
+ul,ol{margin:6px 0 12px;padding-left:23px}
+li+li{margin-top:6px}
+a{color:#1c6048;text-underline-offset:3px}
+code,kbd{font: .92em/1.45 Consolas,monospace;background:#e9eee8;color:#164433;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+kbd{border:1px solid var(--rule);background:white;white-space:nowrap}
+.info,details,.helper{margin:16px 0 12px;padding:16px 19px;background:var(--pale);border-radius:12px}
+.info p:last-child,details p:last-child{margin-bottom:0}
+summary{font-weight:700;cursor:pointer}
+.check{display:flex;gap:10px;align-items:center;color:var(--green);cursor:pointer;width:fit-content;font-size:.95rem;margin-top:15px}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--green);margin:0;flex-shrink:0}
+small,.help{color:var(--muted);font-size:.91rem}
+input[type=text],textarea{font: .95rem/1.55 Consolas,monospace;background:white;color:var(--ink);border:1px solid #b7c6be;border-radius:8px;width:100%;padding:10px 12px;margin:6px 0;resize:vertical}
+textarea{min-height:122px;overflow-wrap:anywhere}
+#verify{min-height:180px}
+button{font:700 .94rem DM,"Segoe UI",sans-serif;background:var(--green);color:white;border:1px solid transparent;cursor:pointer;border-radius:32px;min-height:42px;padding:9px 18px}
+button:disabled{background:#dce4de;color:#49635b;cursor:default}
+button.light{color:var(--green);background:white;border-color:#bdccc3}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:5px}
+:focus-visible{outline:3px solid #a76a1b;outline-offset:3px}
+h3{font-size:1.06rem;margin:20px 0 5px}
+#feedback{color:var(--green);font-weight:700}
+#feedback[data-error=true]{color:#942f26}
+@media(max-width:780px){.wrap{padding-inline:20px}.grid{display:block}aside{position:static;padding-bottom:0}nav{display:none}header .wrap{padding-block:32px}header{background-color:#164533;background-image:linear-gradient(90deg,#0f312cf2,#0d3028ba),url(dist/assets/lake.webp)}h2{font-size:1.9rem}.helper{padding:13px}#verify{min-height:250px}}
+@media print{aside,.check,button,progress{display:none}.grid{display:block}header{background:none}header,header p,.tag{color:black}section{break-inside:avoid}body{font-size:11pt}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="tag">Windows 11 &nbsp; / &nbsp; Cloudflare Workers Free</div>
+<h1>Publish Decor Tap</h1>
+<p>Go from a downloaded ZIP to a public site in nine steps. The launcher creates your central database. You choose who can manage the site.</p>
+</div></header>
+<div class="wrap grid">
+<aside>
+<strong id="count">0 of 9 complete</strong>
+<progress id="bar" value="0" max="9" aria-labelledby="count"></progress>
+<nav aria-label="Publishing steps">
+<a href="#plan"><b>01</b>Free hosting</a>
+<a href="#extract"><b>02</b>Extract the ZIP</a>
+<a href="#cloud"><b>03</b>Cloudflare account</a>
+<a href="#run"><b>04</b>Windows launcher</a>
+<a href="#allow"><b>05</b>Authorise</a>
+<a href="#links"><b>06</b>Website links</a>
+<a href="#register"><b>07</b>Register</a>
+<a href="#access"><b>08</b>Admin access</a>
+<a href="#test"><b>09</b>Test the site</a>
+</nav>
+<small>This local guide keeps your checklist and account ID only while the page is open. It cannot publish or run SQL for you.</small>
+</aside>
+<main>
+<section id="plan">
+<h2>1. Check the free plan</h2>
+<p>Use Windows 11 with internet access and an account on <a href="https://developers.cloudflare.com/workers/platform/pricing/" target="_blank" rel="noopener">Workers Free</a>. Cloudflare provides a public <code>workers.dev</code> address and a <a href="https://developers.cloudflare.com/d1/platform/pricing/" target="_blank" rel="noopener">D1 database</a> within free usage limits. You can start without buying a domain. The launcher cannot confirm your billing plan.</p>
+<details><summary>Already published from a Mac or another PC?</summary>
+<p>To keep the same site and customers, transfer the original private <code>deployment.json</code> securely before running Publish. On a Mac it is in <code>~/.decor-tap-web-publish/</code>. On Windows, press <kbd>Win + R</kbd>, type <code>%USERPROFILE%</code> and open or create the folder <code>.decor-tap-web-publish</code>. Place the file there. Back up any existing configuration first.</p>
+<p>Use the same Cloudflare account. Without the original deployment settings the publisher creates a separate site. Never share this file with customers or upload it to chat.</p></details>
+</section>
+<section id="extract">
+<h2>2. Extract all files</h2>
+<p>In File Explorer, right-click <code>Decor-Tap-Web.zip</code>, choose <strong>Extract All</strong> and select a writable local folder. Open the folder containing <code>publish.mjs</code>, <code>dist</code>, <code>drizzle</code> and <code>server</code>. Keep them together. In File Explorer, select <strong>View → Show → File name extensions</strong> to distinguish the launchers.</p>
+</section>
+<section id="cloud">
+<h2>3. Set up Cloudflare</h2>
+<p><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Create an account</a> or <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">sign in</a>. Verify your email if asked. Select <strong>Workers &amp; Pages</strong>. Check that your plan is Free and complete any <code>workers.dev</code> subdomain prompt.</p>
+<p>Skip domain purchases and paid upgrades. The launcher will create the Worker and D1 database together.</p>
+</section>
+<section id="run">
+<h2>4. Run the Windows launcher</h2>
+<ol>
+<li>Install the <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js Windows Installer (.msi)</a> for version 24 LTS or a newer LTS. Use the default options, including npm and PATH. If already installed, skip this step.</li>
+<li>Open the extracted folder and double-click <strong>Publish-Decor-Tap.cmd</strong>. Keep the Command Prompt window open. It checks Node.js and npm and installs Cloudflare Wrangler when needed.</li>
+</ol>
+<div class="info"><strong>Use Publish for the public website.</strong> Start-Decor-Tap.cmd runs a separate local test. Uploading the ZIP or only the dist folder to a static website leaves out the login service and database.</div>
+<details><summary>Window closes or a tool is missing?</summary>
+<p>Open the extracted folder, click the File Explorer address bar, type <code>cmd</code> and press Enter. Run <code>node --version</code> and <code>npm.cmd --version</code>. If either fails, repair the Node.js installation and open a new Command Prompt. Then run <code>Publish-Decor-Tap.cmd</code>. If Windows or your organisation blocks a file, review the warning with your administrator. Keep security protections enabled.</p></details>
+</section>
+<section id="allow">
+<h2>5. Authorise the deployment</h2>
+<p>When the browser opens, sign in and authorise Wrangler for your Cloudflare account. Return to Command Prompt. If a list appears, type the number next to your Free account and press <kbd>Enter</kbd>.</p>
+<p>Watch for the database setup, deployment and verification stages. A successful run displays <strong>Your website is live.</strong> The launcher does not require a Decor Tap password.</p>
+<details><summary>Publication could not be verified?</summary><p>Check Workers &amp; Pages for the Worker and its enabled workers.dev address. Check for an account setup prompt or a Cloudflare Access login requirement on the public URL. Keep the existing D1 database and deployment settings. After correcting the issue, rerun Publish from the same Windows account.</p></details>
+</section>
+<section id="links">
+<h2>6. Find the public links</h2>
+<p>Open <strong>Website-links.txt</strong> in the extracted folder. Save the database name for step 8. The file lists the customer registration link ending in <code>/register</code>, the main sign-in link and the planner link ending in <code>/planner</code>.</p>
+<p>Customers only need the customer links. An enabled <a href="https://developers.cloudflare.com/workers/configuration/routing/workers-dev/" target="_blank" rel="noopener">workers.dev address</a> is public by default. A separate Cloudflare Access policy can restrict it. Your PC can be switched off after deployment.</p>
+</section>
+<section id="register">
+<h2>7. Create your own account</h2>
+<p>Use the live <strong>Customer sign-up</strong> link. Enter your full name, email, phone, a username of 3–30 characters without @ and a new password of at least 12 characters. Save the recovery code privately. Continue to the catalogue.</p>
+<p>Every registration starts as a customer. Choose <strong>My account → Account settings → Copy ID</strong> on your own account.</p>
+</section>
+<section id="access">
+<h2>8. Give yourself admin access</h2>
+<p>Open the <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare dashboard</a>, go to <strong>D1 SQL database</strong>, choose the database from step 6 and select <strong>Console</strong>. Run each query separately with <strong>Execute</strong>.</p>
+<div class="helper">
+<label for="account"><strong>Decor Tap account ID</strong></label>
+<p class="help" id="idHelp">Paste only the ID copied in step 7. Keep your recovery code and passwords private. This guide fills in the SQL locally.</p>
+<input id="account" type="text" autocomplete="off" spellcheck="false" aria-describedby="idHelp feedback" placeholder="Paste your 43-character account ID">
+<div class="row"><button class="light" type="button" id="clear">Clear ID</button><span id="feedback" class="help" role="status"></span></div>
+<h3><label for="verify">A. Check your account</label></h3>
+<textarea readonly id="verify" spellcheck="false">SELECT r.account_id, c.email, substr(a.email, 2) AS username, r.role
+FROM account_roles AS r
+JOIN customer_accounts AS a ON a.id = r.account_id
+JOIN customer_contacts AS c ON c.account_id = r.account_id
+WHERE r.account_id = 'YOUR_ACCOUNT_ID';</textarea>
+<button type="button" data-copy="verify" disabled>Copy check query</button>
+<label class="check"><input id="confirmed" type="checkbox" disabled>I ran the check in D1 and exactly one row shows my email, username and the customer role.</label>
+<h3><label for="promote">B. Promote that account</label></h3>
+<textarea readonly id="promote" spellcheck="false">UPDATE account_roles
+SET role = 'admin'
+WHERE account_id = 'YOUR_ACCOUNT_ID' AND role = 'customer'
+RETURNING role;</textarea>
+<button type="button" data-copy="promote" disabled>Copy promotion query</button>
+<p role="status" id="copied" class="help"></p>
+<noscript>Replace YOUR_ACCOUNT_ID manually in both queries. Keep the quotes and the WHERE clause.</noscript>
+</div>
+<p>Confirm D1 returns <code>admin</code>. If the check already showed admin, skip the update. If it shows no match, recheck the database and ID. The role change ends your existing sessions. Open <strong>Planner sign-in</strong> and sign in again with your usual email or username and password.</p>
+</section>
+<section id="test">
+<h2>9. Test as a customer</h2>
+<p>Keep the admin dashboard open. In Edge, press <kbd>Ctrl + Shift + N</kbd> for an InPrivate window. Open the customer registration link. You should see Decor Tap without a Cloudflare or ChatGPT login.</p>
+<ul>
+<li>Register a second test customer. Sign out, then sign back in.</li>
+<li>Add items to Haldi and Sangeet. Use <strong>My plan → Review &amp; share → Share with planner</strong> to submit both events.</li>
+<li>In the original window, confirm the enquiry, event details and quantities. Prepare a test quote.</li>
+<li>In the customer window, open <code>/planner</code> and confirm the dashboard is blocked. Try the customer link on a phone using mobile data.</li>
+</ul>
+<p>Review the sample prices, photos and business details before sharing the registration link with real customers.</p>
+</section>
+<p class="help">Keep a secure backup of <code>%USERPROFILE%\.decor-tap-web-publish\deployment.json</code> so you can update the same site later. For additional help, see ADMIN.md and HOSTING.md in the extracted folder.</p>
+</main></div>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const steps=[...document.querySelectorAll('main section')];
+const boxes=steps.map((item,i)=>{
+ const label=document.createElement('label'),box=document.createElement('input');
+ label.className='check';box.type='checkbox';box.autocomplete='off';
+ label.append(box,'Step '+(i+1)+' complete');item.append(label);
+ return box;
+});
+function count(){
+ const n=boxes.filter(box=>box.checked).length;
+ byId('count').textContent=n+' of '+steps.length+' complete';
+ byId('bar').value=n;
+}
+boxes.forEach(b=>b.addEventListener('change',count));
+const input=byId('account'),confirmed=byId('confirmed');
+const queries=[...document.querySelectorAll('[data-copy]')].map(button=>{
+ const field=byId(button.dataset.copy);
+ button.addEventListener('click',async()=>{
+  if(button.disabled)return;
+  const sql=field.value;
+  try{await navigator.clipboard.writeText(sql);byId('copied').textContent='Query copied. Paste it into the D1 console.'}
+  catch{field.focus();field.select();byId('copied').textContent='Press Ctrl + C to copy the selected query.'}
+ });
+ return {button,field,template:field.value};
+});
+function refresh(){
+ const id=input.value.trim(),valid=/^[a-zA-Z0-9_-]{43}$/.test(id);
+ confirmed.disabled=!valid;
+ byId('copied').textContent='';
+ byId('feedback').dataset.error=String(!valid&&!!id);
+ byId('feedback').textContent=!id?'':valid?'ID format accepted. Check the matching row in D1.':'Use the 43-character ID from Account settings.';
+ for(const {button,field,template} of queries){
+  button.disabled=!valid||(field.id==='promote'&&!confirmed.checked);
+  field.value=button.disabled?template:template.replace('YOUR_ACCOUNT_ID',id);
+ }
+}
+input.addEventListener('input',()=>{confirmed.checked=false;refresh()});
+confirmed.addEventListener('change',refresh);
+function clearId(){input.value='';confirmed.checked=false;refresh()}
+byId('clear').addEventListener('click',()=>{clearId();input.focus()});
+window.addEventListener('pagehide',clearId);
+clearId();count();
+</script>
+</body></html>

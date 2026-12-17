@@ -1,5 +1,7 @@
 # Decor Tap
 
+On Windows 11, open **[WINDOWS-SETUP.html](WINDOWS-SETUP.html)** from the extracted folder. This offline guide includes the nine publishing steps, Cloudflare links, account ID checks and admin SQL.
+
 Use **START-HERE.txt** to publish from your computer. A fresh deployment opens registration with zero accounts and zero admins. No credentials or personal profiles are bundled.
 
 ## Admin access

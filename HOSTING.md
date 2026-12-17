@@ -1,5 +1,11 @@
 # Hosting and operations
 
+## Windows 11
+
+Open [WINDOWS-SETUP.html](WINDOWS-SETUP.html) in the extracted folder. The Windows installer for Node.js 24 LTS or newer should include npm. Double-click `Publish-Decor-Tap.cmd` for public hosting. To keep the terminal open for diagnostics, type `cmd` in the File Explorer address bar in the extracted folder, press Enter and run `Publish-Decor-Tap.cmd`.
+
+The Windows publishing settings are in `%USERPROFILE%\.decor-tap-web-publish\deployment.json`. To update an existing installation from another computer, securely transfer just that file from the original computer before your first run. Keep an existing configuration safe if present. Use the original Cloudflare account. Without that configuration the launcher creates a separate website and database.
+
 ## Publication
 
 Run the Publish launcher from a trusted computer using a personal Cloudflare Workers Free account. Cloudflare may require account verification and initial workers.dev address setup. The launcher uses the official Wrangler CLI through your browser sign-in. It needs no access to another workspace. It does not add payment details, upgrade a plan, buy a domain or transfer prior users.
