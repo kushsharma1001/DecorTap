@@ -1,4 +1,5 @@
 # Decor Tap
+URL: https://weddings.decortap.workers.dev
 
 On Windows 11, open **[WINDOWS-SETUP.html](WINDOWS-SETUP.html)** from the extracted folder. This offline guide includes the nine publishing steps, Cloudflare links, account ID checks and admin SQL.
 
